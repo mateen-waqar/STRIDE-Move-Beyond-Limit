@@ -1,17 +1,39 @@
-import { useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowRight, Check } from 'lucide-react';
-import { COLLECTIONS, HERO_MEDIA, PRODUCTS } from '../data/products.js';
+import { AlertCircle, ArrowRight, Check, RefreshCw } from 'lucide-react';
+import { COLLECTIONS, HERO_MEDIA } from '../data/products.js';
+import { fetchPublicProducts } from '../services/productService.js';
 import ProductCard from '../components/ProductCard.jsx';
 import QuickViewModal from '../components/QuickViewModal.jsx';
 
 export default function HomePage() {
+  const [products, setProducts] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
   const [quickViewProduct, setQuickViewProduct] = useState(null);
   const [email, setEmail] = useState('');
   const [subscribed, setSubscribed] = useState(false);
 
-  const bestSellers = PRODUCTS.filter((p) => p.isBestSeller).slice(0, 4);
-  const newArrivals = PRODUCTS.filter((p) => p.isNewArrival).slice(0, 4);
+  const loadProducts = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const items = await fetchPublicProducts({ sort: 'newest' });
+      setProducts(items);
+    } catch (err) {
+      setError(err.response?.data?.message || 'Unable to load footwear catalog from the server.');
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadProducts();
+  }, [loadProducts]);
+
+  const featuredProducts = products.filter((p) => p.featured).slice(0, 4);
+  const bestSellers = (featuredProducts.length > 0 ? featuredProducts : products).slice(0, 4);
+  const newArrivals = products.slice(0, 4);
 
   const handleSubscribe = (e) => {
     e.preventDefault();
@@ -102,7 +124,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* Best-Selling Shoes */}
+      {/* Best-Selling / Featured Shoes */}
       <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
         <div className="flex items-end justify-between border-b border-neutral-200 pb-4">
           <div>
@@ -110,7 +132,7 @@ export default function HomePage() {
               Most Requested
             </p>
             <h2 className="mt-1 text-2xl font-semibold tracking-tight text-neutral-950 sm:text-3xl">
-              Best Sellers
+              Featured Footwear
             </h2>
           </div>
           <Link
@@ -121,15 +143,43 @@ export default function HomePage() {
           </Link>
         </div>
 
-        <div className="mt-8 grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
-          {bestSellers.map((product) => (
-            <ProductCard
-              key={product.id}
-              product={product}
-              onQuickView={setQuickViewProduct}
-            />
-          ))}
-        </div>
+        {loading ? (
+          <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
+            {[1, 2, 3, 4].map((n) => (
+              <div key={n} className="aspect-[4/5] animate-pulse bg-neutral-100" />
+            ))}
+          </div>
+        ) : error ? (
+          <div className="mt-8 flex flex-wrap items-center justify-between gap-4 border border-red-200 bg-red-50 px-6 py-5 text-xs text-red-700">
+            <div className="flex items-center gap-2.5">
+              <AlertCircle className="h-4 w-4 shrink-0" />
+              <span>{error}</span>
+            </div>
+            <button
+              type="button"
+              onClick={loadProducts}
+              className="inline-flex items-center gap-1.5 border border-red-300 bg-white px-3 py-1.5 font-medium text-red-800 hover:bg-red-100"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              Retry
+            </button>
+          </div>
+        ) : bestSellers.length === 0 ? (
+          <div className="mt-8 border border-neutral-200 bg-neutral-50 px-6 py-12 text-center text-xs text-neutral-500">
+            No active footwear products published yet. Add products from the Seller Console to
+            display them here.
+          </div>
+        ) : (
+          <div className="mt-8 grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
+            {bestSellers.map((product) => (
+              <ProductCard
+                key={product._id}
+                product={product}
+                onQuickView={setQuickViewProduct}
+              />
+            ))}
+          </div>
+        )}
       </section>
 
       {/* Promotional Banner */}
@@ -140,24 +190,24 @@ export default function HomePage() {
               Limited Release
             </p>
             <h2 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">
-              Apex Carbon 01. Built for Race Pace.
+              Apex Carbon Series. Built for Race Pace.
             </h2>
             <p className="mt-4 text-sm leading-relaxed text-neutral-300">
               Dual-density nitrogen cushioning paired with a full-length carbon plate for
               propulsive transitions from kilometer one to the finish line.
             </p>
             <Link
-              to="/product/stride-apex-carbon-01"
+              to="/shop"
               className="mt-8 inline-flex items-center gap-2 border border-white px-6 py-3 text-xs font-semibold tracking-[0.18em] text-white uppercase transition-colors hover:bg-white hover:text-neutral-950"
             >
-              Inspect Silhouette
+              Explore Footwear
               <ArrowRight className="h-4 w-4" />
             </Link>
           </div>
           <div className="aspect-[4/3] w-full overflow-hidden bg-neutral-900 md:aspect-auto md:h-full">
             <img
               src={HERO_MEDIA.promoImage}
-              alt="STRIDE Apex Carbon 01"
+              alt="STRIDE Apex Carbon"
               loading="lazy"
               className="h-full w-full object-cover"
             />
@@ -184,15 +234,17 @@ export default function HomePage() {
           </Link>
         </div>
 
-        <div className="mt-8 grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
-          {newArrivals.map((product) => (
-            <ProductCard
-              key={product.id}
-              product={product}
-              onQuickView={setQuickViewProduct}
-            />
-          ))}
-        </div>
+        {!loading && !error && newArrivals.length > 0 && (
+          <div className="mt-8 grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
+            {newArrivals.map((product) => (
+              <ProductCard
+                key={product._id}
+                product={product}
+                onQuickView={setQuickViewProduct}
+              />
+            ))}
+          </div>
+        )}
       </section>
 
       {/* Brand Story */}
@@ -219,20 +271,6 @@ export default function HomePage() {
               full-grain court classics, every pair is tested for durability, balance, and
               all-day comfort.
             </p>
-            <div className="mt-8 grid grid-cols-3 gap-6 border-t border-neutral-200 pt-6">
-              <div>
-                <p className="text-xl font-semibold text-neutral-950">218g</p>
-                <p className="mt-1 text-xs text-neutral-500">Apex Race Weight</p>
-              </div>
-              <div>
-                <p className="text-xl font-semibold text-neutral-950">14+</p>
-                <p className="mt-1 text-xs text-neutral-500">Core Silhouettes</p>
-              </div>
-              <div>
-                <p className="text-xl font-semibold text-neutral-950">100%</p>
-                <p className="mt-1 text-xs text-neutral-500">Single-Brand Focus</p>
-              </div>
-            </div>
           </div>
         </div>
       </section>

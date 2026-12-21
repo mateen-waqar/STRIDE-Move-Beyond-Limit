@@ -6,9 +6,16 @@ import { useStorefront } from '../hooks/useStorefront.js';
 
 export default function QuickViewModal({ product, onClose }) {
   const { addToCart } = useStorefront();
-  const [selectedColor, setSelectedColor] = useState(product.colors[0]?.name || '');
+  const productId = product._id || product.id;
+  const categoryLabel = product.category?.name || product.category || 'Footwear';
+  const sizes = (product.sizes || []).map((s) => ({
+    size: s.size,
+    available: s.stock !== undefined ? s.stock > 0 : Boolean(s.available),
+  }));
+
+  const [selectedColor, setSelectedColor] = useState(product.colors?.[0]?.name || 'Default');
   const [selectedSize, setSelectedSize] = useState(
-    product.sizes.find((s) => s.available)?.size || product.sizes[0]?.size || ''
+    sizes.find((s) => s.available)?.size || sizes[0]?.size || ''
   );
   const [added, setAdded] = useState(false);
 
@@ -32,7 +39,7 @@ export default function QuickViewModal({ product, onClose }) {
 
         <div className="aspect-square bg-neutral-100 md:aspect-auto">
           <img
-            src={product.images[0]}
+            src={product.images?.[0]}
             alt={product.name}
             className="h-full w-full object-cover"
           />
@@ -41,7 +48,7 @@ export default function QuickViewModal({ product, onClose }) {
         <div className="flex flex-col justify-between p-6 sm:p-8">
           <div>
             <p className="text-[11px] font-semibold tracking-[0.18em] text-neutral-500 uppercase">
-              {product.category} &bull; {product.collection}
+              {categoryLabel} &bull; {product.gender}
             </p>
             <h2 className="mt-2 text-xl font-semibold text-neutral-950">{product.name}</h2>
             <p className="mt-1 text-base font-semibold text-neutral-900">
@@ -49,38 +56,40 @@ export default function QuickViewModal({ product, onClose }) {
             </p>
             <p className="mt-4 text-xs leading-relaxed text-neutral-600">{product.description}</p>
 
-            {/* Color Selection */}
-            <div className="mt-5">
-              <p className="text-[11px] font-semibold tracking-[0.14em] text-neutral-700 uppercase">
-                Color: <span className="font-normal text-neutral-500">{selectedColor}</span>
-              </p>
-              <div className="mt-2 flex items-center gap-2">
-                {product.colors.map((color) => (
-                  <button
-                    key={color.name}
-                    type="button"
-                    onClick={() => setSelectedColor(color.name)}
-                    title={color.name}
-                    className={`h-6 w-6 rounded-full border p-0.5 ${
-                      selectedColor === color.name ? 'border-neutral-950 ring-1 ring-neutral-950' : 'border-neutral-300'
-                    }`}
-                  >
-                    <span
-                      className="block h-full w-full rounded-full"
-                      style={{ backgroundColor: color.hex }}
-                    />
-                  </button>
-                ))}
+            {(product.colors || []).length > 0 && (
+              <div className="mt-5">
+                <p className="text-[11px] font-semibold tracking-[0.14em] text-neutral-700 uppercase">
+                  Color: <span className="font-normal text-neutral-500">{selectedColor}</span>
+                </p>
+                <div className="mt-2 flex items-center gap-2">
+                  {product.colors.map((color) => (
+                    <button
+                      key={color.name}
+                      type="button"
+                      onClick={() => setSelectedColor(color.name)}
+                      title={color.name}
+                      className={`h-6 w-6 rounded-full border p-0.5 ${
+                        selectedColor === color.name
+                          ? 'border-neutral-950 ring-1 ring-neutral-950'
+                          : 'border-neutral-300'
+                      }`}
+                    >
+                      <span
+                        className="block h-full w-full rounded-full"
+                        style={{ backgroundColor: color.hex || '#171717' }}
+                      />
+                    </button>
+                  ))}
+                </div>
               </div>
-            </div>
+            )}
 
-            {/* Size Selection */}
             <div className="mt-5">
               <p className="text-[11px] font-semibold tracking-[0.14em] text-neutral-700 uppercase">
                 Select Size
               </p>
               <div className="mt-2 grid grid-cols-4 gap-2">
-                {product.sizes.map((s) => (
+                {sizes.map((s) => (
                   <button
                     key={s.size}
                     type="button"
@@ -121,7 +130,7 @@ export default function QuickViewModal({ product, onClose }) {
             </button>
 
             <Link
-              to={`/product/${product.id}`}
+              to={`/product/${productId}`}
               onClick={onClose}
               className="block w-full border border-neutral-300 py-2.5 text-center text-xs font-medium tracking-[0.14em] text-neutral-900 uppercase transition-colors hover:border-neutral-950"
             >

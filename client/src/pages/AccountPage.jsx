@@ -1,5 +1,5 @@
 import { Link, useNavigate } from 'react-router-dom';
-import { Heart, LogOut, ShoppingBag, User } from 'lucide-react';
+import { Heart, LogOut, Package, ShoppingBag, User } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth.js';
 import { useStorefront } from '../hooks/useStorefront.js';
 
@@ -76,6 +76,21 @@ export default function AccountPage() {
 
           {/* Quick Links */}
           <div className="space-y-4">
+            <Link
+              to="/orders"
+              className="flex items-center justify-between border border-neutral-200 p-5 transition-colors hover:border-neutral-950"
+            >
+              <div className="flex items-center gap-3">
+                <Package className="h-4 w-4 text-neutral-700" />
+                <div>
+                  <p className="text-xs font-semibold tracking-[0.14em] text-neutral-950 uppercase">
+                    My Orders
+                  </p>
+                  <p className="mt-0.5 text-xs text-neutral-500">Track COD purchases</p>
+                </div>
+              </div>
+            </Link>
+
             <Link
               to="/cart"
               className="flex items-center justify-between border border-neutral-200 p-5 transition-colors hover:border-neutral-950"

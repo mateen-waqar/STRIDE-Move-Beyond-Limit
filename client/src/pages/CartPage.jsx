@@ -1,13 +1,30 @@
-import { Link } from 'react-router-dom';
-import { Minus, Plus, ShoppingBag, Trash2 } from 'lucide-react';
+import { Link, useNavigate } from 'react-router-dom';
+import { AlertCircle, Minus, Plus, ShoppingBag, Trash2 } from 'lucide-react';
 import { formatPKR } from '../utils/formatters.js';
+import { useAuth } from '../hooks/useAuth.js';
 import { useStorefront } from '../hooks/useStorefront.js';
 
 export default function CartPage() {
-  const { cart, cartSubtotal, updateCartQuantity, removeFromCart, clearCart } = useStorefront();
+  const { isAuthenticated } = useAuth();
+  const {
+    cart,
+    cartSubtotal,
+    shippingFee,
+    cartTotal,
+    cartError,
+    updateCartQuantity,
+    removeFromCart,
+    clearCart,
+  } = useStorefront();
+  const navigate = useNavigate();
 
-  const shippingFee = cartSubtotal > 0 && cartSubtotal < 25000 ? 500 : 0;
-  const total = cartSubtotal + shippingFee;
+  const handleCheckout = () => {
+    if (!isAuthenticated) {
+      navigate('/login', { state: { from: { pathname: '/checkout' } } });
+      return;
+    }
+    navigate('/checkout');
+  };
 
   return (
     <div className="bg-white">
@@ -32,6 +49,13 @@ export default function CartPage() {
           )}
         </div>
 
+        {cartError && (
+          <div className="mt-6 flex items-center gap-2 border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">
+            <AlertCircle className="h-4 w-4 shrink-0" />
+            <span>{cartError}</span>
+          </div>
+        )}
+
         {cart.length === 0 ? (
           <div className="my-12 border border-neutral-200 bg-neutral-50 px-6 py-20 text-center">
             <ShoppingBag className="mx-auto h-8 w-8 text-neutral-400" />
@@ -50,75 +74,78 @@ export default function CartPage() {
           </div>
         ) : (
           <div className="mt-10 grid gap-12 lg:grid-cols-12">
-            {/* Items */}
             <div className="divide-y divide-neutral-200 lg:col-span-8">
-              {cart.map((item) => (
-                <div key={item.key} className="flex gap-5 py-6 first:pt-0">
-                  <Link
-                    to={`/product/${item.productId}`}
-                    className="h-28 w-24 shrink-0 bg-neutral-100"
-                  >
-                    <img
-                      src={item.image}
-                      alt={item.name}
-                      className="h-full w-full object-cover"
-                    />
-                  </Link>
+              {cart.map((item) => {
+                const itemId = item._id || item.key;
+                return (
+                  <div key={itemId} className="flex gap-5 py-6 first:pt-0">
+                    <Link
+                      to={`/product/${item.productId}`}
+                      className="h-28 w-24 shrink-0 bg-neutral-100"
+                    >
+                      <img
+                        src={item.image}
+                        alt={item.name}
+                        className="h-full w-full object-cover"
+                      />
+                    </Link>
 
-                  <div className="flex flex-1 flex-col justify-between">
-                    <div className="flex justify-between gap-4">
-                      <div>
-                        <Link
-                          to={`/product/${item.productId}`}
-                          className="text-sm font-medium text-neutral-950 hover:underline"
-                        >
-                          {item.name}
-                        </Link>
-                        <p className="mt-1 text-xs text-neutral-500">
-                          {item.color} &bull; {item.size}
+                    <div className="flex flex-1 flex-col justify-between">
+                      <div className="flex justify-between gap-4">
+                        <div>
+                          <Link
+                            to={`/product/${item.productId}`}
+                            className="text-sm font-medium text-neutral-950 hover:underline"
+                          >
+                            {item.name}
+                          </Link>
+                          <p className="mt-1 text-xs text-neutral-500">
+                            {item.color} &bull; {item.size}
+                          </p>
+                        </div>
+                        <p className="text-sm font-semibold text-neutral-950">
+                          {formatPKR(item.price * item.quantity)}
                         </p>
                       </div>
-                      <p className="text-sm font-semibold text-neutral-950">
-                        {formatPKR(item.price * item.quantity)}
-                      </p>
-                    </div>
 
-                    <div className="mt-4 flex items-center justify-between">
-                      <div className="flex items-center border border-neutral-300">
+                      <div className="mt-4 flex items-center justify-between">
+                        <div className="flex items-center border border-neutral-300">
+                          <button
+                            type="button"
+                            onClick={() => updateCartQuantity(itemId, item.quantity - 1)}
+                            aria-label="Decrease quantity"
+                            className="flex h-8 w-8 items-center justify-center text-neutral-700 hover:bg-neutral-100"
+                          >
+                            <Minus className="h-3 w-3" />
+                          </button>
+                          <span className="w-8 text-center text-xs font-medium">
+                            {item.quantity}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => updateCartQuantity(itemId, item.quantity + 1)}
+                            aria-label="Increase quantity"
+                            className="flex h-8 w-8 items-center justify-center text-neutral-700 hover:bg-neutral-100"
+                          >
+                            <Plus className="h-3 w-3" />
+                          </button>
+                        </div>
+
                         <button
                           type="button"
-                          onClick={() => updateCartQuantity(item.key, item.quantity - 1)}
-                          aria-label="Decrease quantity"
-                          className="flex h-8 w-8 items-center justify-center text-neutral-700 hover:bg-neutral-100"
+                          onClick={() => removeFromCart(itemId)}
+                          className="inline-flex items-center gap-1 text-xs text-neutral-500 hover:text-neutral-950"
                         >
-                          <Minus className="h-3 w-3" />
-                        </button>
-                        <span className="w-8 text-center text-xs font-medium">{item.quantity}</span>
-                        <button
-                          type="button"
-                          onClick={() => updateCartQuantity(item.key, item.quantity + 1)}
-                          aria-label="Increase quantity"
-                          className="flex h-8 w-8 items-center justify-center text-neutral-700 hover:bg-neutral-100"
-                        >
-                          <Plus className="h-3 w-3" />
+                          <Trash2 className="h-3.5 w-3.5" />
+                          Remove
                         </button>
                       </div>
-
-                      <button
-                        type="button"
-                        onClick={() => removeFromCart(item.key)}
-                        className="inline-flex items-center gap-1 text-xs text-neutral-500 hover:text-neutral-950"
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                        Remove
-                      </button>
                     </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
 
-            {/* Summary */}
             <div className="lg:col-span-4">
               <div className="border border-neutral-200 bg-neutral-50 p-6">
                 <h2 className="text-xs font-semibold tracking-[0.18em] text-neutral-950 uppercase">
@@ -138,21 +165,19 @@ export default function CartPage() {
                   </div>
                   <div className="flex justify-between border-t border-neutral-200 pt-3 text-base font-semibold text-neutral-950">
                     <dt>Total</dt>
-                    <dd>{formatPKR(total)}</dd>
+                    <dd>{formatPKR(cartTotal)}</dd>
                   </div>
                 </dl>
 
                 <button
                   type="button"
-                  onClick={() =>
-                    alert('Checkout integration will be connected in the upcoming Orders & Checkout phase.')
-                  }
+                  onClick={handleCheckout}
                   className="mt-6 w-full bg-neutral-950 py-3.5 text-xs font-semibold tracking-[0.18em] text-white uppercase transition-colors hover:bg-neutral-800"
                 >
-                  Proceed to Checkout
+                  {isAuthenticated ? 'Proceed to Checkout' : 'Sign In to Checkout'}
                 </button>
                 <p className="mt-3 text-center text-[11px] text-neutral-500">
-                  Complimentary shipping on orders over PKR 25,000.
+                  Cash on Delivery (COD) &bull; Complimentary shipping over PKR 25,000.
                 </p>
               </div>
             </div>

@@ -1,7 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { Heart, Menu, Search, ShoppingBag, User, X } from 'lucide-react';
-import { PRODUCTS } from '../data/products.js';
+import { fetchPublicProducts } from '../services/productService.js';
 import { formatPKR } from '../utils/formatters.js';
 import { useStorefront } from '../hooks/useStorefront.js';
 import { useAuth } from '../hooks/useAuth.js';
@@ -19,18 +19,38 @@ export default function Navbar() {
   const { isAuthenticated, isSeller, user } = useAuth();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [searchResults, setSearchResults] = useState([]);
+  const [searching, setSearching] = useState(false);
+  const [searchError, setSearchError] = useState('');
   const navigate = useNavigate();
 
-  const searchResults = useMemo(() => {
-    const q = searchQuery.trim().toLowerCase();
-    if (!q) return PRODUCTS.slice(0, 4);
-    return PRODUCTS.filter(
-      (p) =>
-        p.name.toLowerCase().includes(q) ||
-        p.category.toLowerCase().includes(q) ||
-        p.subtitle.toLowerCase().includes(q)
-    ).slice(0, 6);
-  }, [searchQuery]);
+  useEffect(() => {
+    if (!isSearchOpen) return;
+
+    let active = true;
+    const timer = setTimeout(() => {
+      setSearching(true);
+      setSearchError('');
+      fetchPublicProducts(searchQuery.trim() ? { search: searchQuery.trim() } : {})
+        .then((items) => {
+          if (active) setSearchResults(items.slice(0, 6));
+        })
+        .catch((err) => {
+          if (active) {
+            setSearchError(err.response?.data?.message || 'Unable to search products.');
+            setSearchResults([]);
+          }
+        })
+        .finally(() => {
+          if (active) setSearching(false);
+        });
+    }, 220);
+
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [isSearchOpen, searchQuery]);
 
   const handleSelectProduct = (id) => {
     setIsSearchOpen(false);
@@ -186,30 +206,36 @@ export default function Navbar() {
 
             <div className="mt-4">
               <p className="text-[11px] font-semibold tracking-[0.18em] text-neutral-400 uppercase">
-                {searchQuery.trim() ? 'Matching Footwear' : 'Popular Silhouettes'}
+                {searchQuery.trim() ? 'Matching Footwear' : 'Latest Releases'}
               </p>
-              {searchResults.length === 0 ? (
+              {searching ? (
+                <p className="py-6 text-xs text-neutral-500">Searching catalog...</p>
+              ) : searchError ? (
+                <p className="py-6 text-xs text-red-600">{searchError}</p>
+              ) : searchResults.length === 0 ? (
                 <p className="py-6 text-sm text-neutral-500">
-                  No footwear found matching &ldquo;{searchQuery}&rdquo;.
+                  No footwear found{searchQuery.trim() ? ` matching "${searchQuery}"` : ''}.
                 </p>
               ) : (
                 <ul className="mt-3 divide-y divide-neutral-100">
                   {searchResults.map((item) => (
-                    <li key={item.id}>
+                    <li key={item._id}>
                       <button
                         type="button"
-                        onClick={() => handleSelectProduct(item.id)}
+                        onClick={() => handleSelectProduct(item._id)}
                         className="flex w-full items-center justify-between py-2.5 text-left transition-colors hover:bg-neutral-50"
                       >
                         <div className="flex items-center gap-3">
                           <img
-                            src={item.images[0]}
+                            src={item.images?.[0]}
                             alt={item.name}
                             className="h-12 w-12 bg-neutral-100 object-cover"
                           />
                           <div>
                             <p className="text-sm font-medium text-neutral-950">{item.name}</p>
-                            <p className="text-xs text-neutral-500">{item.category}</p>
+                            <p className="text-xs text-neutral-500">
+                              {item.category?.name || 'Footwear'}
+                            </p>
                           </div>
                         </div>
                         <span className="text-xs font-medium text-neutral-900">

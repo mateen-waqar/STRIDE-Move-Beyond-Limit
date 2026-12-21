@@ -1,4 +1,16 @@
 import { Router } from 'express';
+import {
+  createCategory,
+  deleteCategory,
+  getSellerCategories,
+  updateCategory,
+} from '../controllers/categoryController.js';
+import {
+  getSellerProductById,
+  getSellerProducts,
+  updateProductInventory,
+} from '../controllers/productController.js';
+import { getSellerDashboard } from '../controllers/sellerController.js';
 import { authorizeRoles, protect } from '../middleware/authMiddleware.js';
 
 const router = Router();
@@ -17,5 +29,15 @@ router.get('/overview', (req, res) => {
     },
   });
 });
+
+router.get('/dashboard', getSellerDashboard);
+router.get('/products', getSellerProducts);
+router.get('/products/:id', getSellerProductById);
+router.patch('/inventory/:id', updateProductInventory);
+
+router.get('/categories', getSellerCategories);
+router.post('/categories', createCategory);
+router.put('/categories/:id', updateCategory);
+router.delete('/categories/:id', deleteCategory);
 
 export default router;

@@ -1,4 +1,4 @@
-import { ALL_SIZES, CATEGORIES, COLOR_FILTERS } from '../data/products.js';
+import { ALL_SIZES, COLOR_FILTERS } from '../data/products.js';
 
 const PRICE_RANGES = [
   { id: 'all', label: 'All Prices' },
@@ -8,6 +8,7 @@ const PRICE_RANGES = [
 ];
 
 export default function FilterSidebar({
+  categories = [],
   selectedCategory,
   onCategoryChange,
   selectedSize,
@@ -18,6 +19,8 @@ export default function FilterSidebar({
   onPriceChange,
   onReset,
 }) {
+  const categoryOptions = ['All', ...categories.map((c) => c.name)];
+
   return (
     <aside className="space-y-8">
       <div className="flex items-center justify-between border-b border-neutral-200 pb-3">
@@ -39,7 +42,7 @@ export default function FilterSidebar({
           Category
         </h3>
         <div className="mt-3 space-y-2">
-          {CATEGORIES.map((category) => (
+          {categoryOptions.map((category) => (
             <button
               key={category}
               type="button"

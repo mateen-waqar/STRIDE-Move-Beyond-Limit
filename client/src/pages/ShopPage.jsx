@@ -1,7 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { SlidersHorizontal, X } from 'lucide-react';
-import { COLOR_FILTERS, PRODUCTS } from '../data/products.js';
+import { AlertCircle, RefreshCw, SlidersHorizontal, X } from 'lucide-react';
+import { fetchPublicCategories, fetchPublicProducts } from '../services/productService.js';
 import FilterSidebar from '../components/FilterSidebar.jsx';
 import ProductCard from '../components/ProductCard.jsx';
 import QuickViewModal from '../components/QuickViewModal.jsx';
@@ -17,6 +17,48 @@ export default function ShopPage() {
   const [sortBy, setSortBy] = useState('featured');
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [quickViewProduct, setQuickViewProduct] = useState(null);
+
+  const [categories, setCategories] = useState([]);
+  const [products, setProducts] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    fetchPublicCategories()
+      .then(setCategories)
+      .catch(() => {
+        // Handled by product fetch error state
+      });
+  }, []);
+
+  const loadProducts = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const params = { sort: sortBy };
+      if (selectedCategory !== 'All') params.category = selectedCategory;
+      if (selectedSize) params.size = selectedSize;
+      if (selectedColor) params.color = selectedColor;
+      if (selectedPrice === 'under-20k') params.maxPrice = 19999;
+      if (selectedPrice === '20k-26k') {
+        params.minPrice = 20000;
+        params.maxPrice = 26000;
+      }
+      if (selectedPrice === 'above-26k') params.minPrice = 26001;
+
+      const items = await fetchPublicProducts(params);
+      setProducts(items);
+    } catch (err) {
+      setError(err.response?.data?.message || 'Unable to load products from the server.');
+      setProducts([]);
+    } finally {
+      setLoading(false);
+    }
+  }, [selectedCategory, selectedSize, selectedColor, selectedPrice, sortBy]);
+
+  useEffect(() => {
+    loadProducts();
+  }, [loadProducts]);
 
   const handleCategoryChange = (category) => {
     setSelectedCategory(category);
@@ -38,52 +80,8 @@ export default function ShopPage() {
     setSearchParams(searchParams, { replace: true });
   };
 
-  const filteredProducts = useMemo(() => {
-    const colorRule = COLOR_FILTERS.find((c) => c.label === selectedColor);
-
-    const list = PRODUCTS.filter((product) => {
-      if (selectedCategory !== 'All' && product.category !== selectedCategory) {
-        return false;
-      }
-
-      if (
-        selectedSize &&
-        !product.sizes.some((s) => s.size === selectedSize && s.available)
-      ) {
-        return false;
-      }
-
-      if (colorRule) {
-        const matchesColor = product.colors.some((c) =>
-          colorRule.match.some((keyword) => c.name.toLowerCase().includes(keyword))
-        );
-        if (!matchesColor) return false;
-      }
-
-      if (selectedPrice === 'under-20k' && product.price >= 20000) return false;
-      if (selectedPrice === '20k-26k' && (product.price < 20000 || product.price > 26000)) {
-        return false;
-      }
-      if (selectedPrice === 'above-26k' && product.price <= 26000) return false;
-
-      return true;
-    });
-
-    if (sortBy === 'newest') {
-      return [...list].sort((a, b) => Number(b.isNewArrival) - Number(a.isNewArrival));
-    }
-    if (sortBy === 'price-asc') {
-      return [...list].sort((a, b) => a.price - b.price);
-    }
-    if (sortBy === 'price-desc') {
-      return [...list].sort((a, b) => b.price - a.price);
-    }
-    return [...list].sort((a, b) => Number(b.isFeatured) - Number(a.isFeatured));
-  }, [selectedCategory, selectedSize, selectedColor, selectedPrice, sortBy]);
-
   return (
     <div className="bg-white">
-      {/* Header Banner */}
       <section className="border-b border-neutral-200 bg-neutral-50 py-12">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <p className="text-[11px] font-semibold tracking-[0.22em] text-neutral-500 uppercase">
@@ -100,7 +98,6 @@ export default function ShopPage() {
       </section>
 
       <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-        {/* Toolbar */}
         <div className="mb-8 flex flex-wrap items-center justify-between gap-4 border-b border-neutral-200 pb-4">
           <div className="flex items-center gap-4">
             <button
@@ -112,8 +109,8 @@ export default function ShopPage() {
               Filters
             </button>
             <p className="text-xs text-neutral-500">
-              Showing <span className="font-semibold text-neutral-950">{filteredProducts.length}</span>{' '}
-              {filteredProducts.length === 1 ? 'silhouette' : 'silhouettes'}
+              Showing <span className="font-semibold text-neutral-950">{products.length}</span>{' '}
+              {products.length === 1 ? 'silhouette' : 'silhouettes'}
             </p>
           </div>
 
@@ -136,9 +133,9 @@ export default function ShopPage() {
         </div>
 
         <div className="grid gap-10 lg:grid-cols-[240px_1fr]">
-          {/* Desktop Filters */}
           <div className="hidden lg:block">
             <FilterSidebar
+              categories={categories}
               selectedCategory={selectedCategory}
               onCategoryChange={handleCategoryChange}
               selectedSize={selectedSize}
@@ -151,15 +148,33 @@ export default function ShopPage() {
             />
           </div>
 
-          {/* Product Grid */}
           <div>
-            {filteredProducts.length === 0 ? (
+            {loading ? (
+              <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
+                {[1, 2, 3, 4, 5, 6].map((n) => (
+                  <div key={n} className="aspect-[4/5] animate-pulse bg-neutral-100" />
+                ))}
+              </div>
+            ) : error ? (
+              <div className="border border-red-200 bg-red-50 px-6 py-12 text-center">
+                <AlertCircle className="mx-auto h-6 w-6 text-red-600" />
+                <p className="mt-3 text-sm font-medium text-red-800">{error}</p>
+                <button
+                  type="button"
+                  onClick={loadProducts}
+                  className="mt-4 inline-flex items-center gap-2 bg-neutral-950 px-5 py-2.5 text-xs font-semibold text-white uppercase"
+                >
+                  <RefreshCw className="h-3.5 w-3.5" />
+                  Retry
+                </button>
+              </div>
+            ) : products.length === 0 ? (
               <div className="border border-neutral-200 bg-neutral-50 px-6 py-16 text-center">
                 <p className="text-sm font-medium text-neutral-950">
                   No footwear matches your active filters.
                 </p>
                 <p className="mt-1 text-xs text-neutral-500">
-                  Try clearing one or more filters to explore the full collection.
+                  Try clearing one or more filters or publish active products from the Seller Console.
                 </p>
                 <button
                   type="button"
@@ -171,9 +186,9 @@ export default function ShopPage() {
               </div>
             ) : (
               <div className="grid gap-x-6 gap-y-10 sm:grid-cols-2 xl:grid-cols-3">
-                {filteredProducts.map((product) => (
+                {products.map((product) => (
                   <ProductCard
-                    key={product.id}
+                    key={product._id}
                     product={product}
                     onQuickView={setQuickViewProduct}
                   />
@@ -184,7 +199,6 @@ export default function ShopPage() {
         </div>
       </div>
 
-      {/* Mobile Filter Drawer */}
       {mobileFiltersOpen && (
         <div className="fixed inset-0 z-50 flex bg-black/50 lg:hidden">
           <div className="h-full w-80 max-w-full overflow-y-auto bg-white p-6">
@@ -199,6 +213,7 @@ export default function ShopPage() {
               </button>
             </div>
             <FilterSidebar
+              categories={categories}
               selectedCategory={selectedCategory}
               onCategoryChange={handleCategoryChange}
               selectedSize={selectedSize}
