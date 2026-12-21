@@ -67,14 +67,14 @@ export default function HomePage() {
 
         <div className="relative mx-auto flex min-h-[78vh] max-w-7xl flex-col justify-end px-4 py-16 sm:px-6 sm:py-24 lg:px-8">
           <p className="text-xs font-semibold tracking-[0.28em] text-neutral-300 uppercase">
-            STRIDE &bull; Season 01 Footwear
+            STRIDE &bull; Exclusive Men&rsquo;s Footwear
           </p>
           <h1 className="mt-4 max-w-3xl text-5xl font-bold tracking-tight text-white sm:text-7xl">
             MOVE BEYOND LIMITS.
           </h1>
           <p className="mt-5 max-w-xl text-sm leading-relaxed text-neutral-300 sm:text-base">
-            Precision-engineered running silhouettes and minimalist court footwear designed for
-            relentless everyday motion.
+            Precision-engineered men&rsquo;s running shoes, minimalist leather sneakers, formal
+            dress silhouettes, and rugged boots built for relentless motion.
           </p>
           <div className="mt-8 flex flex-wrap gap-4">
             <Link
@@ -278,10 +278,10 @@ export default function HomePage() {
               Stripped Back to Pure Motion.
             </h2>
             <p className="mt-4 text-sm leading-relaxed text-neutral-600">
-              STRIDE was founded on a singular principle: remove every unnecessary ounce and visual
-              distraction until only performance and form remain. From responsive road runners to
-              full-grain court classics, every pair is tested for durability, balance, and
-              all-day comfort.
+              STRIDE was founded as an exclusively men&rsquo;s footwear house built on a singular
+              principle: remove every unnecessary ounce and visual distraction until only
+              performance and form remain. From responsive road runners to tailored dress shoes
+              and boots, every pair is engineered for durability, balance, and all-day comfort.
             </p>
           </div>
         </div>

@@ -85,7 +85,7 @@ export async function addCartItem(req, res, next) {
     if (!ensureDatabaseConnected(res)) return;
 
     const product = await Product.findById(productId);
-    if (!product || product.status !== 'active') {
+    if (!product || product.status !== 'active' || product.gender !== 'Men') {
       return res.status(404).json({
         success: false,
         message: 'Product is unavailable or not found.',

@@ -1,4 +1,4 @@
-import { ALL_SIZES, COLOR_FILTERS } from '../data/products.js';
+import { ALL_SIZES, COLOR_FILTERS, MENS_CATEGORIES } from '../data/products.js';
 
 const PRICE_RANGES = [
   { id: 'all', label: 'All Prices' },
@@ -17,9 +17,12 @@ export default function FilterSidebar({
   onColorChange,
   selectedPrice,
   onPriceChange,
+  inStockOnly,
+  onInStockChange,
   onReset,
 }) {
-  const categoryOptions = ['All', ...categories.map((c) => c.name)];
+  const categoryNames = categories.length > 0 ? categories.map((c) => c.name) : MENS_CATEGORIES;
+  const categoryOptions = ['All', ...categoryNames];
 
   return (
     <aside className="space-y-8">
@@ -39,7 +42,7 @@ export default function FilterSidebar({
       {/* Category */}
       <div>
         <h3 className="text-xs font-semibold tracking-[0.14em] text-neutral-800 uppercase">
-          Category
+          Men&rsquo;s Category
         </h3>
         <div className="mt-3 space-y-2">
           {categoryOptions.map((category) => (
@@ -59,10 +62,26 @@ export default function FilterSidebar({
         </div>
       </div>
 
+      {/* Availability */}
+      <div>
+        <h3 className="text-xs font-semibold tracking-[0.14em] text-neutral-800 uppercase">
+          Availability
+        </h3>
+        <label className="mt-3 flex cursor-pointer items-center gap-2.5 text-sm text-neutral-700">
+          <input
+            type="checkbox"
+            checked={inStockOnly}
+            onChange={(e) => onInStockChange(e.target.checked)}
+            className="h-4 w-4 accent-neutral-950"
+          />
+          In Stock Only
+        </label>
+      </div>
+
       {/* Size */}
       <div>
         <h3 className="text-xs font-semibold tracking-[0.14em] text-neutral-800 uppercase">
-          Size
+          Shoe Size (UK)
         </h3>
         <div className="mt-3 grid grid-cols-3 gap-2">
           {ALL_SIZES.map((size) => (

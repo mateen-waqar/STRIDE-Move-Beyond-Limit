@@ -154,7 +154,7 @@ export default function ProductDetailPage() {
 
           <div className="lg:col-span-5">
             <p className="text-[11px] font-semibold tracking-[0.2em] text-neutral-500 uppercase">
-              {categoryLabel} &bull; {product.gender}
+              {categoryLabel} &bull; Men&rsquo;s Footwear
             </p>
             <h1 className="mt-2 text-3xl font-semibold tracking-tight text-neutral-950">
               {product.name}

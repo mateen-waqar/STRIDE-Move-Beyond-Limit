@@ -169,7 +169,7 @@ export default function SellerProductsPage() {
                         />
                         <div>
                           <p className="font-medium text-neutral-950">{product.name}</p>
-                          <p className="text-[11px] text-neutral-500">{product.gender}</p>
+                          <p className="text-[11px] text-neutral-500">Men&rsquo;s Footwear</p>
                         </div>
                       </div>
                     </td>

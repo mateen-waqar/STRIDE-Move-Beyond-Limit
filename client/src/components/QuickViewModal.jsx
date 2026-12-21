@@ -48,7 +48,7 @@ export default function QuickViewModal({ product, onClose }) {
         <div className="flex flex-col justify-between p-6 sm:p-8">
           <div>
             <p className="text-[11px] font-semibold tracking-[0.18em] text-neutral-500 uppercase">
-              {categoryLabel} &bull; {product.gender}
+              {categoryLabel} &bull; Men&rsquo;s Footwear
             </p>
             <h2 className="mt-2 text-xl font-semibold text-neutral-950">{product.name}</h2>
             <p className="mt-1 text-base font-semibold text-neutral-900">

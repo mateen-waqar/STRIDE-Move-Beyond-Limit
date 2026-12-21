@@ -20,6 +20,10 @@
    - Resolved all 12 `oxlint` warnings (separated `AppContext` & `StorefrontContext` values, refactored `useEffect` async fetches cleanly) → **0 warnings, 0 errors**.
    - Added `handleImageFallback` (`client/src/utils/formatters.js`) on `ProductCard` and `ProductDetailPage` for broken image URLs.
    - Created comprehensive `README.md`.
+8. **Men's Footwear Only Update**
+   - Locked `Product` Mongoose schema (`server/models/Product.js`) and `productController.js` / `cartController.js` / `wishlistController.js` strictly to `gender: 'Men'`; APIs reject `Women`, `Kids`, and `Unisex` payloads with HTTP `400`.
+   - Added `npm run seed:mens` (`server/utils/seedMensCatalog.js`) to safely archive any non-Men's products (preserving order history) and seed the 7 Men's categories (`Sneakers`, `Casual Shoes`, `Formal Shoes`, `Sports Shoes`, `Running Shoes`, `Boots`, `Sandals & Slides`).
+   - Removed gender selection from `ProductForm.jsx` (auto-assigns `Men`) and removed `/women` & `/men` gender navigation from `Navbar.jsx`, `Footer.jsx`, `CategoryPage.jsx`, and `AppRoutes.jsx`, replacing them with Men's category navigation and adding an `In Stock Only` availability filter in `FilterSidebar.jsx` & `ShopPage.jsx`.
 
 ---
 

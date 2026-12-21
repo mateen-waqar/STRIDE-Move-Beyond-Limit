@@ -45,9 +45,7 @@ export default function AppRoutes() {
         <Route element={<StorefrontLayout />}>
           <Route path="/" element={<HomePage />} />
           <Route path="/shop" element={<ShopPage />} />
-          <Route path="/men" element={<CategoryPage mode="men" />} />
-          <Route path="/women" element={<CategoryPage mode="women" />} />
-          <Route path="/new-arrivals" element={<CategoryPage mode="new-arrivals" />} />
+          <Route path="/new-arrivals" element={<CategoryPage />} />
           <Route path="/product/:id" element={<ProductDetailPage />} />
           <Route path="/wishlist" element={<WishlistPage />} />
           <Route path="/cart" element={<CartPage />} />

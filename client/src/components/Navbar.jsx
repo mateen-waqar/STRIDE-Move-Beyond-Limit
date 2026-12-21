@@ -8,10 +8,13 @@ import { useAuth } from '../hooks/useAuth.js';
 
 const NAV_LINKS = [
   { label: 'Home', to: '/' },
-  { label: 'Men', to: '/men' },
-  { label: 'Women', to: '/women' },
+  { label: 'Shop', to: '/shop' },
   { label: 'New Arrivals', to: '/new-arrivals' },
-  { label: 'Collections', to: '/shop' },
+  { label: 'Sneakers', to: '/shop?category=Sneakers' },
+  { label: 'Casual', to: '/shop?category=Casual%20Shoes' },
+  { label: 'Formal', to: '/shop?category=Formal%20Shoes' },
+  { label: 'Sports', to: '/shop?category=Sports%20Shoes' },
+  { label: 'Boots', to: '/shop?category=Boots' },
 ];
 
 export default function Navbar() {
@@ -67,7 +70,7 @@ export default function Navbar() {
               type="button"
               onClick={() => setMobileOpen((prev) => !prev)}
               aria-label="Toggle navigation menu"
-              className="inline-flex h-9 w-9 items-center justify-center text-neutral-900 md:hidden"
+              className="inline-flex h-9 w-9 items-center justify-center text-neutral-900 lg:hidden"
             >
               {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
             </button>
@@ -80,14 +83,14 @@ export default function Navbar() {
             </Link>
           </div>
 
-          <nav className="hidden items-center gap-8 md:flex">
+          <nav className="hidden items-center gap-5 lg:flex">
             {NAV_LINKS.map((item) => (
               <NavLink
                 key={item.to}
                 to={item.to}
-                end={item.to === '/'}
+                end={item.to === '/' || item.to === '/shop'}
                 className={({ isActive }) =>
-                  `text-xs font-medium tracking-[0.14em] uppercase transition-colors ${
+                  `text-[11px] font-medium tracking-[0.14em] uppercase transition-colors ${
                     isActive
                       ? 'text-neutral-950 underline decoration-neutral-950 decoration-2 underline-offset-8'
                       : 'text-neutral-500 hover:text-neutral-950'
@@ -151,7 +154,7 @@ export default function Navbar() {
 
         {/* Mobile Navigation Drawer */}
         {mobileOpen && (
-          <div className="border-t border-neutral-200 bg-white px-4 py-4 md:hidden">
+          <div className="border-t border-neutral-200 bg-white px-4 py-4 lg:hidden">
             <nav className="flex flex-col space-y-3">
               {NAV_LINKS.map((item) => (
                 <NavLink

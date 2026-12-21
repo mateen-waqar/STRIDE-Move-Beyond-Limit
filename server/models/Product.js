@@ -78,9 +78,10 @@ const productSchema = new mongoose.Schema(
     gender: {
       type: String,
       enum: {
-        values: ['Men', 'Women', 'Unisex'],
-        message: 'Gender must be Men, Women, or Unisex',
+        values: ['Men'],
+        message: "STRIDE exclusively sells Men's footwear.",
       },
+      default: 'Men',
       required: [true, 'Gender is required'],
     },
     images: {

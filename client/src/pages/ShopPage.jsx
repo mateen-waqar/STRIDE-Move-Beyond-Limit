@@ -8,12 +8,12 @@ import QuickViewModal from '../components/QuickViewModal.jsx';
 
 export default function ShopPage() {
   const [searchParams, setSearchParams] = useSearchParams();
-  const initialCategory = searchParams.get('category') || 'All';
+  const selectedCategory = searchParams.get('category') || 'All';
 
-  const [selectedCategory, setSelectedCategory] = useState(initialCategory);
   const [selectedSize, setSelectedSize] = useState('');
   const [selectedColor, setSelectedColor] = useState('');
   const [selectedPrice, setSelectedPrice] = useState('all');
+  const [inStockOnly, setInStockOnly] = useState(false);
   const [sortBy, setSortBy] = useState('featured');
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const [quickViewProduct, setQuickViewProduct] = useState(null);
@@ -36,6 +36,7 @@ export default function ShopPage() {
     if (selectedCategory !== 'All') params.category = selectedCategory;
     if (selectedSize) params.size = selectedSize;
     if (selectedColor) params.color = selectedColor;
+    if (inStockOnly) params.inStock = 'true';
     if (selectedPrice === 'under-20k') params.maxPrice = 19999;
     if (selectedPrice === '20k-26k') {
       params.minPrice = 20000;
@@ -63,7 +64,7 @@ export default function ShopPage() {
     return () => {
       active = false;
     };
-  }, [selectedCategory, selectedSize, selectedColor, selectedPrice, sortBy, reloadKey]);
+  }, [selectedCategory, selectedSize, selectedColor, selectedPrice, inStockOnly, sortBy, reloadKey]);
 
   const retryLoad = () => {
     setLoading(true);
@@ -72,23 +73,24 @@ export default function ShopPage() {
   };
 
   const handleCategoryChange = (category) => {
-    setSelectedCategory(category);
+    const next = new URLSearchParams(searchParams);
     if (category === 'All') {
-      searchParams.delete('category');
+      next.delete('category');
     } else {
-      searchParams.set('category', category);
+      next.set('category', category);
     }
-    setSearchParams(searchParams, { replace: true });
+    setSearchParams(next, { replace: true });
   };
 
   const resetFilters = () => {
-    setSelectedCategory('All');
     setSelectedSize('');
     setSelectedColor('');
     setSelectedPrice('all');
+    setInStockOnly(false);
     setSortBy('featured');
-    searchParams.delete('category');
-    setSearchParams(searchParams, { replace: true });
+    const next = new URLSearchParams(searchParams);
+    next.delete('category');
+    setSearchParams(next, { replace: true });
   };
 
   return (
@@ -96,14 +98,14 @@ export default function ShopPage() {
       <section className="border-b border-neutral-200 bg-neutral-50 py-12">
         <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
           <p className="text-[11px] font-semibold tracking-[0.22em] text-neutral-500 uppercase">
-            STRIDE Catalog
+            STRIDE Men&rsquo;s Catalog
           </p>
           <h1 className="mt-2 text-3xl font-semibold tracking-tight text-neutral-950 sm:text-4xl">
-            All Footwear
+            {selectedCategory === 'All' ? "All Men's Footwear" : `Men's ${selectedCategory}`}
           </h1>
           <p className="mt-2 max-w-xl text-sm text-neutral-600">
-            Explore running, training, casual, and lifestyle silhouettes built for performance and
-            everyday precision.
+            Explore men&rsquo;s sneakers, casual shoes, formal shoes, sports &amp; running shoes,
+            boots, and slides.
           </p>
         </div>
       </section>
@@ -155,6 +157,8 @@ export default function ShopPage() {
               onColorChange={setSelectedColor}
               selectedPrice={selectedPrice}
               onPriceChange={setSelectedPrice}
+              inStockOnly={inStockOnly}
+              onInStockChange={setInStockOnly}
               onReset={resetFilters}
             />
           </div>
@@ -233,6 +237,8 @@ export default function ShopPage() {
               onColorChange={setSelectedColor}
               selectedPrice={selectedPrice}
               onPriceChange={setSelectedPrice}
+              inStockOnly={inStockOnly}
+              onInStockChange={setInStockOnly}
               onReset={resetFilters}
             />
           </div>

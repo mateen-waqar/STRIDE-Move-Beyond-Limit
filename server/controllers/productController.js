@@ -38,7 +38,7 @@ function sanitizeProductPayload(body) {
         ? Number(body.compareAtPrice)
         : null,
     category: body.category,
-    gender: body.gender,
+    gender: body.gender !== undefined ? String(body.gender).trim() : 'Men',
     images,
     colors,
     sizes,
@@ -74,8 +74,8 @@ function validateProductFields(data) {
   if (!data.category || !isValidObjectId(data.category)) {
     return 'A valid category is required.';
   }
-  if (!['Men', 'Women', 'Unisex'].includes(data.gender)) {
-    return 'Gender must be Men, Women, or Unisex.';
+  if (data.gender && data.gender !== 'Men') {
+    return "STRIDE exclusively sells Men's footwear. Women's, Kids', and Unisex products are not permitted.";
   }
   if (!data.images.length) {
     return 'At least one product image URL is required.';
@@ -104,10 +104,10 @@ export async function getPublicProducts(req, res, next) {
   try {
     if (!ensureDatabaseConnected(res)) return;
 
-    const { category, gender, includeUnisex, size, color, minPrice, maxPrice, featured, search, sort } =
+    const { category, size, color, minPrice, maxPrice, featured, inStock, search, sort } =
       req.query;
 
-    const filter = { status: 'active' };
+    const filter = { status: 'active', gender: 'Men' };
 
     if (category && category !== 'All') {
       if (isValidObjectId(category)) {
@@ -126,16 +126,12 @@ export async function getPublicProducts(req, res, next) {
       }
     }
 
-    if (gender) {
-      if (includeUnisex === 'true' && ['Men', 'Women'].includes(gender)) {
-        filter.gender = { $in: [gender, 'Unisex'] };
-      } else {
-        filter.gender = gender;
-      }
-    }
-
     if (featured === 'true') {
       filter.featured = true;
+    }
+
+    if (inStock === 'true') {
+      filter['sizes.stock'] = { $gt: 0 };
     }
 
     if (size) {
@@ -185,8 +181,8 @@ export async function getPublicProductById(req, res, next) {
 
     const { id } = req.params;
     const query = isValidObjectId(id)
-      ? { _id: id, status: 'active' }
-      : { slug: id.toLowerCase(), status: 'active' };
+      ? { _id: id, status: 'active', gender: 'Men' }
+      : { slug: id.toLowerCase(), status: 'active', gender: 'Men' };
 
     const product = await Product.findOne(query).populate('category', 'name slug status');
 

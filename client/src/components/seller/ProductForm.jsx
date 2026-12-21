@@ -24,7 +24,6 @@ export default function ProductForm({
   const [category, setCategory] = useState(
     initialData?.category?._id || initialData?.category || categories[0]?._id || ''
   );
-  const [gender, setGender] = useState(initialData?.gender || 'Men');
   const [sku, setSku] = useState(initialData?.sku || '');
   const [status, setStatus] = useState(initialData?.status || 'active');
   const [featured, setFeatured] = useState(Boolean(initialData?.featured));
@@ -97,7 +96,7 @@ export default function ProductForm({
       price: Number(price),
       compareAtPrice: compareAtPrice !== '' ? Number(compareAtPrice) : null,
       category,
-      gender,
+      gender: 'Men',
       sku: sku.trim().toUpperCase(),
       status,
       featured,
@@ -423,19 +422,6 @@ export default function ProductForm({
                     {cat.name}
                   </option>
                 ))}
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-xs font-medium text-neutral-700">Gender *</label>
-              <select
-                value={gender}
-                onChange={(e) => setGender(e.target.value)}
-                className="mt-1.5 w-full border border-neutral-300 bg-white px-3.5 py-2.5 text-sm focus:border-neutral-950 focus:outline-none"
-              >
-                <option value="Men">Men</option>
-                <option value="Women">Women</option>
-                <option value="Unisex">Unisex</option>
               </select>
             </div>
 

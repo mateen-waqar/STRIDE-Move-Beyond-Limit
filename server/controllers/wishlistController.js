@@ -30,7 +30,7 @@ export async function addToWishlist(req, res, next) {
 
     if (!ensureDatabaseConnected(res)) return;
 
-    const product = await Product.findOne({ _id: productId, status: 'active' });
+    const product = await Product.findOne({ _id: productId, status: 'active', gender: 'Men' });
     if (!product) {
       return res.status(404).json({ success: false, message: 'Product not found.' });
     }
