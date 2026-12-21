@@ -1,0 +1,287 @@
+import { useState } from 'react';
+import { Link } from 'react-router-dom';
+import { ArrowRight, Check } from 'lucide-react';
+import { COLLECTIONS, HERO_MEDIA, PRODUCTS } from '../data/products.js';
+import ProductCard from '../components/ProductCard.jsx';
+import QuickViewModal from '../components/QuickViewModal.jsx';
+
+export default function HomePage() {
+  const [quickViewProduct, setQuickViewProduct] = useState(null);
+  const [email, setEmail] = useState('');
+  const [subscribed, setSubscribed] = useState(false);
+
+  const bestSellers = PRODUCTS.filter((p) => p.isBestSeller).slice(0, 4);
+  const newArrivals = PRODUCTS.filter((p) => p.isNewArrival).slice(0, 4);
+
+  const handleSubscribe = (e) => {
+    e.preventDefault();
+    if (!email.trim()) return;
+    setSubscribed(true);
+    setEmail('');
+  };
+
+  return (
+    <div className="bg-white">
+      {/* Hero Section */}
+      <section className="relative overflow-hidden bg-neutral-950 text-white">
+        <img
+          src={HERO_MEDIA.heroImage}
+          alt="STRIDE performance running footwear"
+          className="absolute inset-0 h-full w-full object-cover opacity-55"
+        />
+        <div className="absolute inset-0 bg-gradient-to-t from-neutral-950 via-neutral-950/40 to-neutral-950/30" />
+
+        <div className="relative mx-auto flex min-h-[78vh] max-w-7xl flex-col justify-end px-4 py-16 sm:px-6 sm:py-24 lg:px-8">
+          <p className="text-xs font-semibold tracking-[0.28em] text-neutral-300 uppercase">
+            STRIDE &bull; Season 01 Footwear
+          </p>
+          <h1 className="mt-4 max-w-3xl text-5xl font-bold tracking-tight text-white sm:text-7xl">
+            MOVE BEYOND LIMITS.
+          </h1>
+          <p className="mt-5 max-w-xl text-sm leading-relaxed text-neutral-300 sm:text-base">
+            Precision-engineered running silhouettes and minimalist court footwear designed for
+            relentless everyday motion.
+          </p>
+          <div className="mt-8 flex flex-wrap gap-4">
+            <Link
+              to="/shop"
+              className="inline-flex items-center gap-2 bg-white px-7 py-3.5 text-xs font-semibold tracking-[0.18em] text-neutral-950 uppercase transition-colors hover:bg-neutral-200"
+            >
+              Shop Now
+              <ArrowRight className="h-4 w-4" />
+            </Link>
+            <Link
+              to="/new-arrivals"
+              className="inline-flex items-center border border-white/50 px-7 py-3.5 text-xs font-semibold tracking-[0.18em] text-white uppercase transition-colors hover:border-white hover:bg-white/10"
+            >
+              Explore Collection
+            </Link>
+          </div>
+        </div>
+      </section>
+
+      {/* Featured Collections */}
+      <section className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8">
+        <div className="flex items-end justify-between border-b border-neutral-200 pb-4">
+          <div>
+            <p className="text-[11px] font-semibold tracking-[0.2em] text-neutral-500 uppercase">
+              Curated Lines
+            </p>
+            <h2 className="mt-1 text-2xl font-semibold tracking-tight text-neutral-950 sm:text-3xl">
+              Featured Collections
+            </h2>
+          </div>
+          <Link
+            to="/shop"
+            className="text-xs font-medium tracking-[0.14em] text-neutral-950 uppercase hover:underline"
+          >
+            View All
+          </Link>
+        </div>
+
+        <div className="mt-8 grid gap-6 md:grid-cols-3">
+          {COLLECTIONS.map((col) => (
+            <Link
+              key={col.id}
+              to={`/shop?category=${encodeURIComponent(col.filterCategory)}`}
+              className="group relative aspect-[4/5] overflow-hidden bg-neutral-100"
+            >
+              <img
+                src={col.image}
+                alt={col.name}
+                loading="lazy"
+                className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+              />
+              <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-transparent" />
+              <div className="absolute inset-x-0 bottom-0 p-6 text-white">
+                <h3 className="text-lg font-semibold tracking-tight">{col.name}</h3>
+                <p className="mt-1 text-xs text-neutral-200">{col.subtitle}</p>
+              </div>
+            </Link>
+          ))}
+        </div>
+      </section>
+
+      {/* Best-Selling Shoes */}
+      <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+        <div className="flex items-end justify-between border-b border-neutral-200 pb-4">
+          <div>
+            <p className="text-[11px] font-semibold tracking-[0.2em] text-neutral-500 uppercase">
+              Most Requested
+            </p>
+            <h2 className="mt-1 text-2xl font-semibold tracking-tight text-neutral-950 sm:text-3xl">
+              Best Sellers
+            </h2>
+          </div>
+          <Link
+            to="/shop"
+            className="text-xs font-medium tracking-[0.14em] text-neutral-950 uppercase hover:underline"
+          >
+            Shop All
+          </Link>
+        </div>
+
+        <div className="mt-8 grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
+          {bestSellers.map((product) => (
+            <ProductCard
+              key={product.id}
+              product={product}
+              onQuickView={setQuickViewProduct}
+            />
+          ))}
+        </div>
+      </section>
+
+      {/* Promotional Banner */}
+      <section className="my-16 bg-neutral-950 text-white">
+        <div className="mx-auto grid max-w-7xl items-center md:grid-cols-2">
+          <div className="px-6 py-16 sm:px-12 lg:px-16">
+            <p className="text-[11px] font-semibold tracking-[0.24em] text-neutral-400 uppercase">
+              Limited Release
+            </p>
+            <h2 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">
+              Apex Carbon 01. Built for Race Pace.
+            </h2>
+            <p className="mt-4 text-sm leading-relaxed text-neutral-300">
+              Dual-density nitrogen cushioning paired with a full-length carbon plate for
+              propulsive transitions from kilometer one to the finish line.
+            </p>
+            <Link
+              to="/product/stride-apex-carbon-01"
+              className="mt-8 inline-flex items-center gap-2 border border-white px-6 py-3 text-xs font-semibold tracking-[0.18em] text-white uppercase transition-colors hover:bg-white hover:text-neutral-950"
+            >
+              Inspect Silhouette
+              <ArrowRight className="h-4 w-4" />
+            </Link>
+          </div>
+          <div className="aspect-[4/3] w-full overflow-hidden bg-neutral-900 md:aspect-auto md:h-full">
+            <img
+              src={HERO_MEDIA.promoImage}
+              alt="STRIDE Apex Carbon 01"
+              loading="lazy"
+              className="h-full w-full object-cover"
+            />
+          </div>
+        </div>
+      </section>
+
+      {/* New Arrivals */}
+      <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
+        <div className="flex items-end justify-between border-b border-neutral-200 pb-4">
+          <div>
+            <p className="text-[11px] font-semibold tracking-[0.2em] text-neutral-500 uppercase">
+              Just Landed
+            </p>
+            <h2 className="mt-1 text-2xl font-semibold tracking-tight text-neutral-950 sm:text-3xl">
+              New Arrivals
+            </h2>
+          </div>
+          <Link
+            to="/new-arrivals"
+            className="text-xs font-medium tracking-[0.14em] text-neutral-950 uppercase hover:underline"
+          >
+            View All New
+          </Link>
+        </div>
+
+        <div className="mt-8 grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
+          {newArrivals.map((product) => (
+            <ProductCard
+              key={product.id}
+              product={product}
+              onQuickView={setQuickViewProduct}
+            />
+          ))}
+        </div>
+      </section>
+
+      {/* Brand Story */}
+      <section className="border-t border-neutral-200 bg-neutral-50 py-20">
+        <div className="mx-auto grid max-w-7xl items-center gap-12 px-4 sm:px-6 lg:grid-cols-2 lg:px-8">
+          <div className="aspect-[4/3] overflow-hidden bg-neutral-200">
+            <img
+              src={HERO_MEDIA.storyImage}
+              alt="STRIDE Footwear Design Studio"
+              loading="lazy"
+              className="h-full w-full object-cover"
+            />
+          </div>
+          <div>
+            <p className="text-[11px] font-semibold tracking-[0.24em] text-neutral-500 uppercase">
+              Our Philosophy
+            </p>
+            <h2 className="mt-3 text-3xl font-semibold tracking-tight text-neutral-950">
+              Stripped Back to Pure Motion.
+            </h2>
+            <p className="mt-4 text-sm leading-relaxed text-neutral-600">
+              STRIDE was founded on a singular principle: remove every unnecessary ounce and visual
+              distraction until only performance and form remain. From responsive road runners to
+              full-grain court classics, every pair is tested for durability, balance, and
+              all-day comfort.
+            </p>
+            <div className="mt-8 grid grid-cols-3 gap-6 border-t border-neutral-200 pt-6">
+              <div>
+                <p className="text-xl font-semibold text-neutral-950">218g</p>
+                <p className="mt-1 text-xs text-neutral-500">Apex Race Weight</p>
+              </div>
+              <div>
+                <p className="text-xl font-semibold text-neutral-950">14+</p>
+                <p className="mt-1 text-xs text-neutral-500">Core Silhouettes</p>
+              </div>
+              <div>
+                <p className="text-xl font-semibold text-neutral-950">100%</p>
+                <p className="mt-1 text-xs text-neutral-500">Single-Brand Focus</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {/* Newsletter */}
+      <section className="border-t border-neutral-200 bg-white py-20">
+        <div className="mx-auto max-w-xl px-4 text-center sm:px-6">
+          <p className="text-[11px] font-semibold tracking-[0.24em] text-neutral-500 uppercase">
+            STRIDE Dispatch
+          </p>
+          <h2 className="mt-2 text-2xl font-semibold tracking-tight text-neutral-950 sm:text-3xl">
+            First Access to Drops
+          </h2>
+          <p className="mt-3 text-sm text-neutral-600">
+            Receive early notifications for limited colorways, restocks, and seasonal releases.
+          </p>
+
+          {subscribed ? (
+            <div className="mt-6 inline-flex items-center gap-2 border border-neutral-950 bg-neutral-50 px-5 py-3 text-xs font-medium text-neutral-950">
+              <Check className="h-4 w-4" />
+              You&rsquo;re on the list for upcoming STRIDE releases.
+            </div>
+          ) : (
+            <form onSubmit={handleSubscribe} className="mt-6 flex flex-col gap-3 sm:flex-row">
+              <input
+                type="email"
+                required
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="Enter your email address"
+                className="flex-1 border border-neutral-300 px-4 py-3 text-sm text-neutral-950 placeholder:text-neutral-400 focus:border-neutral-950 focus:outline-none"
+              />
+              <button
+                type="submit"
+                className="bg-neutral-950 px-6 py-3 text-xs font-semibold tracking-[0.18em] text-white uppercase transition-colors hover:bg-neutral-800"
+              >
+                Subscribe
+              </button>
+            </form>
+          )}
+        </div>
+      </section>
+
+      {quickViewProduct && (
+        <QuickViewModal
+          product={quickViewProduct}
+          onClose={() => setQuickViewProduct(null)}
+        />
+      )}
+    </div>
+  );
+}
