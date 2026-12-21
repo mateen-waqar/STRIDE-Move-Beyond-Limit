@@ -23,7 +23,13 @@ export default function SellerEditProductPage() {
     Promise.all([fetchSellerProductById(id), fetchSellerCategories()])
       .then(([prod, cats]) => {
         setProduct(prod);
-        setCategories(cats);
+        setCategories(
+          cats.filter(
+            (c) =>
+              c.status === 'active' &&
+              ['sneakers', 'boots', 'joggers'].includes(c.slug?.toLowerCase())
+          )
+        );
       })
       .catch((err) => setError(err.response?.data?.message || 'Unable to load product.'))
       .finally(() => setLoading(false));

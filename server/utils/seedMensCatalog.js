@@ -2,40 +2,9 @@ import dotenv from 'dotenv';
 import mongoose from 'mongoose';
 import Category from '../models/Category.js';
 import Product from '../models/Product.js';
-import { slugify } from './slugify.js';
+import { ALLOWED_CATEGORIES, ALLOWED_CATEGORY_SLUGS } from './allowedCategories.js';
 
 dotenv.config();
-
-const MENS_CATEGORIES = [
-  {
-    name: 'Sneakers',
-    description: "Architectural men's court and street sneakers.",
-  },
-  {
-    name: 'Casual Shoes',
-    description: "Everyday men's leather and canvas casual footwear.",
-  },
-  {
-    name: 'Formal Shoes',
-    description: "Tailored men's oxfords, derbies, and dress loafers.",
-  },
-  {
-    name: 'Sports Shoes',
-    description: "Multi-directional men's gym and court training shoes.",
-  },
-  {
-    name: 'Running Shoes',
-    description: "Carbon-plated and cushioned men's road runners.",
-  },
-  {
-    name: 'Boots',
-    description: "Rugged and dress men's Chelsea and combat boots.",
-  },
-  {
-    name: 'Sandals & Slides',
-    description: "Recovery slides and warm-weather men's sandals.",
-  },
-];
 
 async function seedMensCatalog() {
   const uri = process.env.MONGODB_URI?.trim();
@@ -47,30 +16,42 @@ async function seedMensCatalog() {
   try {
     await mongoose.connect(uri);
 
-    // Safely archive any non-Men's products without deleting records referenced by orders
-    const archiveRes = await Product.updateMany(
-      { gender: { $ne: 'Men' }, status: { $ne: 'archived' } },
-      { $set: { status: 'archived' } }
-    );
-    console.log(`[Seed] Archived ${archiveRes.modifiedCount} non-Men's product(s).`);
-
-    // Ensure the 7 Men's Footwear categories exist
-    for (const cat of MENS_CATEGORIES) {
-      const slug = slugify(cat.name);
-      await Category.findOneAndUpdate(
-        { slug },
+    // 1. Ensure the 3 official Men's Footwear categories exist and are active
+    const allowedIds = [];
+    for (const cat of ALLOWED_CATEGORIES) {
+      const doc = await Category.findOneAndUpdate(
+        { slug: cat.slug },
         {
-          $setOnInsert: {
+          $set: {
             name: cat.name,
-            slug,
+            slug: cat.slug,
             description: cat.description,
             status: 'active',
           },
         },
         { upsert: true, new: true }
       );
+      allowedIds.push(doc._id);
     }
-    console.log(`[Seed] Verified ${MENS_CATEGORIES.length} Men's footwear categories.`);
+
+    // 2. Safely deactivate any other categories without deleting historical references
+    const deactivatedCats = await Category.updateMany(
+      { slug: { $nin: ALLOWED_CATEGORY_SLUGS }, status: { $ne: 'inactive' } },
+      { $set: { status: 'inactive' } }
+    );
+
+    // 3. Safely archive non-Men's products or products in removed categories (preserving order history)
+    const archivedProds = await Product.updateMany(
+      {
+        $or: [{ gender: { $ne: 'Men' } }, { category: { $nin: allowedIds } }],
+        status: { $ne: 'archived' },
+      },
+      { $set: { status: 'archived' } }
+    );
+
+    console.log(`[Seed] Verified 3 active Men's categories: Sneakers, Boots, Joggers.`);
+    console.log(`[Seed] Deactivated ${deactivatedCats.modifiedCount} legacy category(ies).`);
+    console.log(`[Seed] Archived ${archivedProds.modifiedCount} legacy product(s).`);
   } catch (error) {
     console.error(`[Seed] Failed: ${error.message}`);
     process.exitCode = 1;

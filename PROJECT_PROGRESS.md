@@ -22,8 +22,9 @@
    - Created comprehensive `README.md`.
 8. **Men's Footwear Only Update**
    - Locked `Product` Mongoose schema (`server/models/Product.js`) and `productController.js` / `cartController.js` / `wishlistController.js` strictly to `gender: 'Men'`; APIs reject `Women`, `Kids`, and `Unisex` payloads with HTTP `400`.
-   - Added `npm run seed:mens` (`server/utils/seedMensCatalog.js`) to safely archive any non-Men's products (preserving order history) and seed the 7 Men's categories (`Sneakers`, `Casual Shoes`, `Formal Shoes`, `Sports Shoes`, `Running Shoes`, `Boots`, `Sandals & Slides`).
-   - Removed gender selection from `ProductForm.jsx` (auto-assigns `Men`) and removed `/women` & `/men` gender navigation from `Navbar.jsx`, `Footer.jsx`, `CategoryPage.jsx`, and `AppRoutes.jsx`, replacing them with Men's category navigation and adding an `In Stock Only` availability filter in `FilterSidebar.jsx` & `ShopPage.jsx`.
+   - Added `npm run seed:mens` (`server/utils/seedMensCatalog.js`) to safely archive any non-Men's products (preserving order history) and seed only the 3 official Men's categories: `Sneakers`, `Boots`, and `Joggers`.
+   - Restricted `categoryController.js` and `productController.js` so only `Sneakers`, `Boots`, and `Joggers` can be created, assigned, or returned on public APIs (legacy categories/products are deactivated/archived without deleting historical orders).
+   - Updated `Navbar.jsx`, `Footer.jsx`, `HomePage.jsx`, `ShopPage.jsx`, `FilterSidebar.jsx`, `products.js`, and Seller product/category pages to display and allow only `Sneakers`, `Boots`, and `Joggers`.
 
 ---
 

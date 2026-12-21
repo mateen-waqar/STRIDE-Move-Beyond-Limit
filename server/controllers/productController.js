@@ -1,5 +1,6 @@
 import Category from '../models/Category.js';
 import Product from '../models/Product.js';
+import { ALLOWED_CATEGORY_SLUGS, isAllowedCategorySlug } from '../utils/allowedCategories.js';
 import { ensureDatabaseConnected, isValidObjectId } from '../utils/dbCheck.js';
 import { escapeRegex } from '../utils/regex.js';
 import { slugify } from '../utils/slugify.js';
@@ -107,23 +108,31 @@ export async function getPublicProducts(req, res, next) {
     const { category, size, color, minPrice, maxPrice, featured, inStock, search, sort } =
       req.query;
 
-    const filter = { status: 'active', gender: 'Men' };
+    const allowedCats = await Category.find(
+      { status: 'active', slug: { $in: ALLOWED_CATEGORY_SLUGS } },
+      '_id slug name'
+    );
+    const allowedCatIds = allowedCats.map((c) => c._id);
+
+    const filter = {
+      status: 'active',
+      gender: 'Men',
+      category: { $in: allowedCatIds },
+    };
 
     if (category && category !== 'All') {
-      if (isValidObjectId(category)) {
-        filter.category = category;
-      } else {
-        const catDoc = await Category.findOne({
-          $or: [
-            { slug: category.toLowerCase() },
-            { name: new RegExp(`^${escapeRegex(category)}$`, 'i') },
-          ],
-        });
-        if (!catDoc) {
-          return res.status(200).json({ success: true, products: [] });
-        }
-        filter.category = catDoc._id;
+      const matchedCat = isValidObjectId(category)
+        ? allowedCats.find((c) => c._id.toString() === category)
+        : allowedCats.find(
+            (c) =>
+              c.slug === category.toLowerCase() ||
+              c.name.toLowerCase() === category.toLowerCase()
+          );
+
+      if (!matchedCat) {
+        return res.status(200).json({ success: true, products: [] });
       }
+      filter.category = matchedCat._id;
     }
 
     if (featured === 'true') {
@@ -186,7 +195,12 @@ export async function getPublicProductById(req, res, next) {
 
     const product = await Product.findOne(query).populate('category', 'name slug status');
 
-    if (!product) {
+    if (
+      !product ||
+      !product.category ||
+      product.category.status !== 'active' ||
+      !isAllowedCategorySlug(product.category.slug)
+    ) {
       return res.status(404).json({ success: false, message: 'Product not found.' });
     }
 
@@ -246,7 +260,12 @@ export async function getSellerProductById(req, res, next) {
     if (!ensureDatabaseConnected(res)) return;
 
     const product = await Product.findById(id).populate('category', 'name slug');
-    if (!product) {
+    if (
+      !product ||
+      !product.category ||
+      product.category.status !== 'active' ||
+      !isAllowedCategorySlug(product.category.slug)
+    ) {
       return res.status(404).json({ success: false, message: 'Product not found.' });
     }
 
@@ -272,6 +291,12 @@ export async function createProduct(req, res, next) {
     const categoryDoc = await Category.findById(payload.category);
     if (!categoryDoc) {
       return res.status(400).json({ success: false, message: 'Selected category does not exist.' });
+    }
+    if (categoryDoc.status !== 'active' || !isAllowedCategorySlug(categoryDoc.slug)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Products can only be assigned to active Sneakers, Boots, or Joggers categories.',
+      });
     }
 
     const baseSlug = slugify(payload.name);
@@ -335,6 +360,12 @@ export async function updateProduct(req, res, next) {
     const categoryDoc = await Category.findById(payload.category);
     if (!categoryDoc) {
       return res.status(400).json({ success: false, message: 'Selected category does not exist.' });
+    }
+    if (categoryDoc.status !== 'active' || !isAllowedCategorySlug(categoryDoc.slug)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Products can only be assigned to active Sneakers, Boots, or Joggers categories.',
+      });
     }
 
     const skuConflict = await Product.findOne({ _id: { $ne: id }, sku: payload.sku });
@@ -435,7 +466,12 @@ export async function updateProductInventory(req, res, next) {
       { new: true, runValidators: true }
     ).populate('category', 'name slug');
 
-    if (!product) {
+    if (
+      !product ||
+      !product.category ||
+      product.category.status !== 'active' ||
+      !isAllowedCategorySlug(product.category.slug)
+    ) {
       return res.status(404).json({ success: false, message: 'Product not found.' });
     }
 

@@ -144,13 +144,15 @@ export default function SellerCategoriesPage() {
           </h2>
 
           <div>
-            <label className="block text-xs font-medium text-neutral-700">Name *</label>
+            <label className="block text-xs font-medium text-neutral-700">
+              Name * (Sneakers, Boots, or Joggers)
+            </label>
             <input
               type="text"
               required
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="Running"
+              placeholder="Joggers"
               className="mt-1.5 w-full border border-neutral-300 px-3 py-2 text-sm focus:border-neutral-950 focus:outline-none"
             />
           </div>

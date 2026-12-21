@@ -60,7 +60,7 @@ export default function HomePage() {
       <section className="relative overflow-hidden bg-neutral-950 text-white">
         <img
           src={HERO_MEDIA.heroImage}
-          alt="STRIDE performance running footwear"
+          alt="STRIDE men's footwear"
           className="absolute inset-0 h-full w-full object-cover opacity-55"
         />
         <div className="absolute inset-0 bg-gradient-to-t from-neutral-950 via-neutral-950/40 to-neutral-950/30" />
@@ -73,8 +73,8 @@ export default function HomePage() {
             MOVE BEYOND LIMITS.
           </h1>
           <p className="mt-5 max-w-xl text-sm leading-relaxed text-neutral-300 sm:text-base">
-            Precision-engineered men&rsquo;s running shoes, minimalist leather sneakers, formal
-            dress silhouettes, and rugged boots built for relentless motion.
+            Precision-engineered men&rsquo;s sneakers, structured boots, and high-rebound joggers
+            built for relentless daily motion.
           </p>
           <div className="mt-8 flex flex-wrap gap-4">
             <Link
@@ -280,8 +280,8 @@ export default function HomePage() {
             <p className="mt-4 text-sm leading-relaxed text-neutral-600">
               STRIDE was founded as an exclusively men&rsquo;s footwear house built on a singular
               principle: remove every unnecessary ounce and visual distraction until only
-              performance and form remain. From responsive road runners to tailored dress shoes
-              and boots, every pair is engineered for durability, balance, and all-day comfort.
+              performance and form remain. Across Sneakers, Boots, and Joggers, every pair is
+              engineered for durability, balance, and all-day comfort.
             </p>
           </div>
         </div>

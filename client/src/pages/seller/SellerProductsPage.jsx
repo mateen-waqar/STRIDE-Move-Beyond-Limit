@@ -29,7 +29,9 @@ export default function SellerProductsPage() {
         fetchSellerCategories(),
       ]);
       setProducts(prods);
-      setCategories(cats);
+      setCategories(
+        cats.filter((c) => ['sneakers', 'boots', 'joggers'].includes(c.slug?.toLowerCase()))
+      );
     } catch (err) {
       setError(err.response?.data?.message || 'Unable to load products.');
     } finally {

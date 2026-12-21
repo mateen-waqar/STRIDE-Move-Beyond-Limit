@@ -11,10 +11,8 @@ const NAV_LINKS = [
   { label: 'Shop', to: '/shop' },
   { label: 'New Arrivals', to: '/new-arrivals' },
   { label: 'Sneakers', to: '/shop?category=Sneakers' },
-  { label: 'Casual', to: '/shop?category=Casual%20Shoes' },
-  { label: 'Formal', to: '/shop?category=Formal%20Shoes' },
-  { label: 'Sports', to: '/shop?category=Sports%20Shoes' },
   { label: 'Boots', to: '/shop?category=Boots' },
+  { label: 'Joggers', to: '/shop?category=Joggers' },
 ];
 
 export default function Navbar() {

@@ -17,32 +17,24 @@ export const COLLECTIONS = [
     filterCategory: 'Sneakers',
   },
   {
-    id: 'running',
-    name: "Men's Running Shoes",
-    subtitle: 'Carbon-plated distance runners engineered for tempo and endurance.',
+    id: 'boots',
+    name: "Men's Boots",
+    subtitle: 'Structured Chelsea and lace-up silhouettes built for rugged durability.',
     image:
-      'https://images.unsplash.com/photo-1606107557195-0e29a4b5b4aa?auto=format&fit=crop&w=1000&q=80',
-    filterCategory: 'Running Shoes',
+      'https://images.unsplash.com/photo-1629937757554-84e1271f0507?auto=format&fit=crop&w=1000&q=80',
+    filterCategory: 'Boots',
   },
   {
-    id: 'sports',
-    name: "Men's Sports & Boots",
-    subtitle: 'High-output training shoes and rugged everyday boots built to last.',
+    id: 'joggers',
+    name: "Men's Joggers",
+    subtitle: 'Cushioned performance and lifestyle joggers engineered for daily motion.',
     image:
-      'https://images.unsplash.com/photo-1584735935682-2f2b69dff9d2?auto=format&fit=crop&w=1000&q=80',
-    filterCategory: 'Sports Shoes',
+      'https://images.unsplash.com/photo-1606107557195-0e29a4b5b4aa?auto=format&fit=crop&w=1000&q=80',
+    filterCategory: 'Joggers',
   },
 ];
 
-export const MENS_CATEGORIES = [
-  'Sneakers',
-  'Casual Shoes',
-  'Formal Shoes',
-  'Sports Shoes',
-  'Running Shoes',
-  'Boots',
-  'Sandals & Slides',
-];
+export const MENS_CATEGORIES = ['Sneakers', 'Boots', 'Joggers'];
 
 export const ALL_SIZES = ['UK 6', 'UK 7', 'UK 8', 'UK 9', 'UK 10', 'UK 11', 'UK 12'];
 

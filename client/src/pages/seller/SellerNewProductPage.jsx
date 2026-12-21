@@ -13,7 +13,15 @@ export default function SellerNewProductPage() {
 
   useEffect(() => {
     fetchSellerCategories()
-      .then(setCategories)
+      .then((cats) =>
+        setCategories(
+          cats.filter(
+            (c) =>
+              c.status === 'active' &&
+              ['sneakers', 'boots', 'joggers'].includes(c.slug?.toLowerCase())
+          )
+        )
+      )
       .catch((err) => setError(err.response?.data?.message || 'Unable to load categories.'))
       .finally(() => setLoading(false));
   }, []);

@@ -1,5 +1,6 @@
 import Category from '../models/Category.js';
 import Product from '../models/Product.js';
+import { ALLOWED_CATEGORY_SLUGS, isAllowedCategorySlug } from '../utils/allowedCategories.js';
 import { ensureDatabaseConnected, isValidObjectId } from '../utils/dbCheck.js';
 import { escapeRegex } from '../utils/regex.js';
 import { slugify } from '../utils/slugify.js';
@@ -7,7 +8,10 @@ import { slugify } from '../utils/slugify.js';
 export async function getPublicCategories(_req, res, next) {
   try {
     if (!ensureDatabaseConnected(res)) return;
-    const categories = await Category.find({ status: 'active' }).sort({ name: 1 });
+    const categories = await Category.find({
+      status: 'active',
+      slug: { $in: ALLOWED_CATEGORY_SLUGS },
+    }).sort({ name: 1 });
     res.status(200).json({ success: true, categories });
   } catch (error) {
     next(error);
@@ -50,6 +54,13 @@ export async function createCategory(req, res, next) {
       return res.status(400).json({
         success: false,
         message: 'Category name must contain alphanumeric characters.',
+      });
+    }
+
+    if (!isAllowedCategorySlug(slug)) {
+      return res.status(400).json({
+        success: false,
+        message: 'STRIDE only supports Sneakers, Boots, and Joggers categories.',
       });
     }
 
@@ -127,6 +138,12 @@ export async function updateCategory(req, res, next) {
 
     if (name?.trim()) {
       const newSlug = slugify(name);
+      if (!isAllowedCategorySlug(newSlug)) {
+        return res.status(400).json({
+          success: false,
+          message: 'STRIDE only supports Sneakers, Boots, and Joggers categories.',
+        });
+      }
       const duplicate = await Category.findOne({
         _id: { $ne: id },
         $or: [{ slug: newSlug }, { name: new RegExp(`^${escapeRegex(name.trim())}$`, 'i') }],

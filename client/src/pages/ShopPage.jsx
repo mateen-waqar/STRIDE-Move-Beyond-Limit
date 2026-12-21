@@ -104,8 +104,8 @@ export default function ShopPage() {
             {selectedCategory === 'All' ? "All Men's Footwear" : `Men's ${selectedCategory}`}
           </h1>
           <p className="mt-2 max-w-xl text-sm text-neutral-600">
-            Explore men&rsquo;s sneakers, casual shoes, formal shoes, sports &amp; running shoes,
-            boots, and slides.
+            Explore men&rsquo;s Sneakers, Boots, and Joggers engineered for precision and daily
+            wear.
           </p>
         </div>
       </section>

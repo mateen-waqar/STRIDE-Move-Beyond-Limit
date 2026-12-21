@@ -10,15 +10,13 @@ export default function Footer() {
           <div className="space-y-4 md:col-span-1">
             <p className="text-base font-bold tracking-[0.28em] text-white uppercase">STRIDE</p>
             <p className="text-xs leading-relaxed text-neutral-400">
-              Move Beyond Limits. Exclusively engineered men&rsquo;s footwear — from performance
-              runners to tailored boots and court classics.
+              Move Beyond Limits. Exclusively engineered men&rsquo;s footwear across Sneakers,
+              Boots, and Joggers.
             </p>
           </div>
 
           <div>
-            <p className="text-xs font-semibold tracking-[0.18em] text-white uppercase">
-              Men&rsquo;s Footwear
-            </p>
+            <p className="text-xs font-semibold tracking-[0.18em] text-white uppercase">Shop</p>
             <ul className="mt-4 space-y-2.5 text-xs text-neutral-400">
               <li>
                 <Link to="/shop" className="transition-colors hover:text-white">
@@ -30,16 +28,6 @@ export default function Footer() {
                   New Arrivals
                 </Link>
               </li>
-              <li>
-                <Link to="/shop?category=Sneakers" className="transition-colors hover:text-white">
-                  Men&rsquo;s Sneakers
-                </Link>
-              </li>
-              <li>
-                <Link to="/shop?category=Casual%20Shoes" className="transition-colors hover:text-white">
-                  Men&rsquo;s Casual Shoes
-                </Link>
-              </li>
             </ul>
           </div>
 
@@ -49,31 +37,18 @@ export default function Footer() {
             </p>
             <ul className="mt-4 space-y-2.5 text-xs text-neutral-400">
               <li>
-                <Link to="/shop?category=Formal%20Shoes" className="transition-colors hover:text-white">
-                  Men&rsquo;s Formal Shoes
-                </Link>
-              </li>
-              <li>
-                <Link to="/shop?category=Sports%20Shoes" className="transition-colors hover:text-white">
-                  Men&rsquo;s Sports Shoes
-                </Link>
-              </li>
-              <li>
-                <Link to="/shop?category=Running%20Shoes" className="transition-colors hover:text-white">
-                  Men&rsquo;s Running Shoes
+                <Link to="/shop?category=Sneakers" className="transition-colors hover:text-white">
+                  Sneakers
                 </Link>
               </li>
               <li>
                 <Link to="/shop?category=Boots" className="transition-colors hover:text-white">
-                  Men&rsquo;s Boots
+                  Boots
                 </Link>
               </li>
               <li>
-                <Link
-                  to="/shop?category=Sandals%20%26%20Slides"
-                  className="transition-colors hover:text-white"
-                >
-                  Sandals &amp; Slides
+                <Link to="/shop?category=Joggers" className="transition-colors hover:text-white">
+                  Joggers
                 </Link>
               </li>
             </ul>
