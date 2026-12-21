@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AlertCircle, ArrowRight, Check, RefreshCw } from 'lucide-react';
 import { COLLECTIONS, HERO_MEDIA } from '../data/products.js';
@@ -10,26 +10,38 @@ export default function HomePage() {
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [reloadKey, setReloadKey] = useState(0);
   const [quickViewProduct, setQuickViewProduct] = useState(null);
   const [email, setEmail] = useState('');
   const [subscribed, setSubscribed] = useState(false);
 
-  const loadProducts = useCallback(async () => {
+  useEffect(() => {
+    let active = true;
+    fetchPublicProducts({ sort: 'newest' })
+      .then((items) => {
+        if (active) {
+          setProducts(items);
+          setError('');
+        }
+      })
+      .catch((err) => {
+        if (active) {
+          setError(err.response?.data?.message || 'Unable to load footwear catalog from the server.');
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [reloadKey]);
+
+  const retryLoad = () => {
     setLoading(true);
     setError('');
-    try {
-      const items = await fetchPublicProducts({ sort: 'newest' });
-      setProducts(items);
-    } catch (err) {
-      setError(err.response?.data?.message || 'Unable to load footwear catalog from the server.');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    loadProducts();
-  }, [loadProducts]);
+    setReloadKey((k) => k + 1);
+  };
 
   const featuredProducts = products.filter((p) => p.featured).slice(0, 4);
   const bestSellers = (featuredProducts.length > 0 ? featuredProducts : products).slice(0, 4);
@@ -157,7 +169,7 @@ export default function HomePage() {
             </div>
             <button
               type="button"
-              onClick={loadProducts}
+              onClick={retryLoad}
               className="inline-flex items-center gap-1.5 border border-red-300 bg-white px-3 py-1.5 font-medium text-red-800 hover:bg-red-100"
             >
               <RefreshCw className="h-3.5 w-3.5" />

@@ -1,4 +1,5 @@
-import { createContext, useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { StorefrontContext } from './storefrontContextValue.js';
 import { useAuth } from '../hooks/useAuth.js';
 import {
   addCartItemApi,
@@ -12,8 +13,6 @@ import {
   fetchWishlist,
   removeWishlistApi,
 } from '../services/wishlistService.js';
-
-export const StorefrontContext = createContext(null);
 
 function readStorage(key, fallback) {
   try {
@@ -44,25 +43,27 @@ export function StorefrontProvider({ children }) {
     }
   }, [isCustomer]);
 
-  const refreshWishlist = useCallback(async () => {
-    if (!isCustomer) return;
-    try {
-      const items = await fetchWishlist();
-      setWishlist(items);
-    } catch {
-      // Keep current state
-    }
-  }, [isCustomer]);
-
   useEffect(() => {
+    let active = true;
     if (isCustomer) {
-      refreshCart();
-      refreshWishlist();
-    } else if (!isAuthenticated) {
-      setCart(readStorage('stride_cart', []));
-      setWishlist(readStorage('stride_wishlist_items', []));
+      fetchCart()
+        .then((serverCart) => {
+          if (active) {
+            setCart(serverCart?.items || []);
+            setCartError('');
+          }
+        })
+        .catch(() => {});
+      fetchWishlist()
+        .then((items) => {
+          if (active) setWishlist(items);
+        })
+        .catch(() => {});
     }
-  }, [isCustomer, isAuthenticated, refreshCart, refreshWishlist]);
+    return () => {
+      active = false;
+    };
+  }, [isCustomer]);
 
   useEffect(() => {
     if (isCustomer) return;

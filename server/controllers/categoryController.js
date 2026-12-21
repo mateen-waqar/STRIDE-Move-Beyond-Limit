@@ -1,6 +1,7 @@
 import Category from '../models/Category.js';
 import Product from '../models/Product.js';
 import { ensureDatabaseConnected, isValidObjectId } from '../utils/dbCheck.js';
+import { escapeRegex } from '../utils/regex.js';
 import { slugify } from '../utils/slugify.js';
 
 export async function getPublicCategories(_req, res, next) {
@@ -62,7 +63,7 @@ export async function createCategory(req, res, next) {
     if (!ensureDatabaseConnected(res)) return;
 
     const existing = await Category.findOne({
-      $or: [{ slug }, { name: new RegExp(`^${name.trim()}$`, 'i') }],
+      $or: [{ slug }, { name: new RegExp(`^${escapeRegex(name.trim())}$`, 'i') }],
     });
 
     if (existing) {
@@ -128,7 +129,7 @@ export async function updateCategory(req, res, next) {
       const newSlug = slugify(name);
       const duplicate = await Category.findOne({
         _id: { $ne: id },
-        $or: [{ slug: newSlug }, { name: new RegExp(`^${name.trim()}$`, 'i') }],
+        $or: [{ slug: newSlug }, { name: new RegExp(`^${escapeRegex(name.trim())}$`, 'i') }],
       });
       if (duplicate) {
         return res.status(409).json({

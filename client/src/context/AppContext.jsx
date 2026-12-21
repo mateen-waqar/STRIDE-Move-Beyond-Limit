@@ -1,6 +1,4 @@
-import { createContext, useContext } from 'react';
-
-const AppContext = createContext(null);
+import { AppContext } from './appContextValue.js';
 
 export function AppProvider({ children }) {
   const value = {
@@ -9,12 +7,4 @@ export function AppProvider({ children }) {
   };
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
-}
-
-export function useApp() {
-  const context = useContext(AppContext);
-  if (!context) {
-    throw new Error('useApp must be used within an AppProvider');
-  }
-  return context;
 }

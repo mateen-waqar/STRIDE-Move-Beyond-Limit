@@ -1,6 +1,7 @@
 import Category from '../models/Category.js';
 import Product from '../models/Product.js';
 import { ensureDatabaseConnected, isValidObjectId } from '../utils/dbCheck.js';
+import { escapeRegex } from '../utils/regex.js';
 import { slugify } from '../utils/slugify.js';
 
 function sanitizeProductPayload(body) {
@@ -113,7 +114,10 @@ export async function getPublicProducts(req, res, next) {
         filter.category = category;
       } else {
         const catDoc = await Category.findOne({
-          $or: [{ slug: category.toLowerCase() }, { name: new RegExp(`^${category}$`, 'i') }],
+          $or: [
+            { slug: category.toLowerCase() },
+            { name: new RegExp(`^${escapeRegex(category)}$`, 'i') },
+          ],
         });
         if (!catDoc) {
           return res.status(200).json({ success: true, products: [] });
@@ -139,7 +143,7 @@ export async function getPublicProducts(req, res, next) {
     }
 
     if (color) {
-      filter['colors.name'] = new RegExp(color, 'i');
+      filter['colors.name'] = new RegExp(escapeRegex(color), 'i');
     }
 
     if (minPrice !== undefined || maxPrice !== undefined) {
@@ -153,7 +157,7 @@ export async function getPublicProducts(req, res, next) {
     }
 
     if (search?.trim()) {
-      const regex = new RegExp(search.trim(), 'i');
+      const regex = new RegExp(escapeRegex(search.trim()), 'i');
       filter.$or = [{ name: regex }, { subtitle: regex }, { description: regex }];
     }
 
@@ -215,7 +219,7 @@ export async function getSellerProducts(req, res, next) {
     }
 
     if (search?.trim()) {
-      const regex = new RegExp(search.trim(), 'i');
+      const regex = new RegExp(escapeRegex(search.trim()), 'i');
       filter.$or = [{ name: regex }, { sku: regex }];
     }
 

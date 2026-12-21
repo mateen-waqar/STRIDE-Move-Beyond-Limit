@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AlertCircle, RefreshCw } from 'lucide-react';
 import { fetchPublicProducts } from '../services/productService.js';
 import ProductCard from '../components/ProductCard.jsx';
@@ -40,25 +40,37 @@ export default function CategoryPage({ mode }) {
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [reloadKey, setReloadKey] = useState(0);
   const [quickViewProduct, setQuickViewProduct] = useState(null);
 
-  const loadProducts = useCallback(async () => {
+  useEffect(() => {
+    let active = true;
+    fetchPublicProducts({ ...config.query, sort: sortBy })
+      .then((items) => {
+        if (active) {
+          setProducts(items);
+          setError('');
+        }
+      })
+      .catch((err) => {
+        if (active) {
+          setError(err.response?.data?.message || 'Unable to load category products.');
+          setProducts([]);
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [config.query, sortBy, reloadKey]);
+
+  const retryLoad = () => {
     setLoading(true);
     setError('');
-    try {
-      const items = await fetchPublicProducts({ ...config.query, sort: sortBy });
-      setProducts(items);
-    } catch (err) {
-      setError(err.response?.data?.message || 'Unable to load category products.');
-      setProducts([]);
-    } finally {
-      setLoading(false);
-    }
-  }, [config.query, sortBy]);
-
-  useEffect(() => {
-    loadProducts();
-  }, [loadProducts]);
+    setReloadKey((k) => k + 1);
+  };
 
   return (
     <div className="bg-white">
@@ -108,7 +120,7 @@ export default function CategoryPage({ mode }) {
             <p className="mt-3 text-sm font-medium text-red-800">{error}</p>
             <button
               type="button"
-              onClick={loadProducts}
+              onClick={retryLoad}
               className="mt-4 inline-flex items-center gap-2 bg-neutral-950 px-5 py-2.5 text-xs font-semibold text-white uppercase"
             >
               <RefreshCw className="h-3.5 w-3.5" />

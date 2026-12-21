@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Check, Save } from 'lucide-react';
 import {
   fetchSellerProducts,
@@ -13,22 +13,25 @@ export default function SellerInventoryPage() {
   const [savingId, setSavingId] = useState('');
   const [savedId, setSavedId] = useState('');
 
-  const loadProducts = useCallback(async () => {
-    setLoading(true);
-    setError('');
-    try {
-      const data = await fetchSellerProducts({ sort: 'newest' });
-      setProducts(data);
-    } catch (err) {
-      setError(err.response?.data?.message || 'Unable to load inventory.');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
   useEffect(() => {
-    loadProducts();
-  }, [loadProducts]);
+    let active = true;
+    fetchSellerProducts({ sort: 'newest' })
+      .then((data) => {
+        if (active) {
+          setProducts(data);
+          setError('');
+        }
+      })
+      .catch((err) => {
+        if (active) setError(err.response?.data?.message || 'Unable to load inventory.');
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const handleStockChange = (productId, sizeLabel, rawVal) => {
     const parsed = rawVal === '' ? '' : Math.max(0, Math.floor(Number(rawVal)));

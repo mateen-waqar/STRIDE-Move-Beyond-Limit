@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import {
@@ -19,25 +19,27 @@ export default function SellerOrderDetailPage() {
   const [reason, setReason] = useState('');
   const [updating, setUpdating] = useState(false);
 
-  const loadOrder = useCallback(async () => {
-    setLoading(true);
-    setError('');
-    try {
-      const res = await fetchSellerOrderById(id);
-      setOrder(res.order);
-      const transitions = res.allowedTransitions || [];
-      setAllowedTransitions(transitions);
-      setNextStatus(transitions[0] || '');
-    } catch (err) {
-      setError(err.response?.data?.message || 'Unable to load order.');
-    } finally {
-      setLoading(false);
-    }
-  }, [id]);
-
   useEffect(() => {
-    loadOrder();
-  }, [loadOrder]);
+    let active = true;
+    fetchSellerOrderById(id)
+      .then((res) => {
+        if (!active) return;
+        setOrder(res.order);
+        const transitions = res.allowedTransitions || [];
+        setAllowedTransitions(transitions);
+        setNextStatus(transitions[0] || '');
+        setError('');
+      })
+      .catch((err) => {
+        if (active) setError(err.response?.data?.message || 'Unable to load order.');
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [id]);
 
   const handleStatusUpdate = async (e) => {
     e.preventDefault();

@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Check, Heart, Minus, Plus, ShoppingBag } from 'lucide-react';
 import { fetchPublicProductById, fetchPublicProducts } from '../services/productService.js';
-import { formatPKR } from '../utils/formatters.js';
+import { formatPKR, handleImageFallback } from '../utils/formatters.js';
 import { useStorefront } from '../hooks/useStorefront.js';
 import ProductCard from '../components/ProductCard.jsx';
 
@@ -23,17 +23,16 @@ export default function ProductDetailPage() {
 
   useEffect(() => {
     let active = true;
-    setLoading(true);
-    setError('');
-    setActiveImageIdx(0);
-    setSelectedColor('');
-    setSelectedSize('');
-    setQuantity(1);
 
     fetchPublicProductById(id)
       .then((prod) => {
         if (!active) return;
         setProduct(prod);
+        setError('');
+        setActiveImageIdx(0);
+        setSelectedColor('');
+        setSelectedSize('');
+        setQuantity(1);
         const catId = prod.category?._id;
         if (catId) {
           fetchPublicProducts({ category: catId })
@@ -128,6 +127,7 @@ export default function ProductDetailPage() {
               <img
                 src={product.images?.[activeImageIdx] || product.images?.[0]}
                 alt={product.name}
+                onError={handleImageFallback}
                 className="h-full w-full object-cover"
               />
             </div>

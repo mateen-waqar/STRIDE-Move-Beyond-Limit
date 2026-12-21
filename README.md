@@ -1,0 +1,216 @@
+# STRIDE – Move Beyond Limits
+
+A full-stack MERN e-commerce SaaS-style platform for a premium single-brand footwear store, featuring a dedicated **Customer Storefront** and a logically separated **Seller Dashboard**.
+
+---
+
+## 1. Project Overview
+
+**STRIDE – Move Beyond Limits** is built with a monochrome editorial aesthetic (black, off-white, and neutral grey) and real MongoDB Atlas persistence via Mongoose. It separates customer shopping journeys from seller store operations with role-based JWT authentication stored in HttpOnly cookies.
+
+---
+
+## 2. Main Features
+
+- **Customer Storefront:** Editorial homepage, filterable catalog (`/shop`), gender & drop collections (`/men`, `/women`, `/new-arrivals`), product detail view with UK size availability, Quick View modal, live search overlay, persistent wishlist, persistent shopping bag, Cash on Delivery (COD) checkout, and real-time order tracking with eligible order cancellation.
+- **Seller Dashboard:** Dedicated `/seller` console with live database metrics, full product CRUD with size-wise inventory, category taxonomy management, stock control with low-stock alerts, order fulfillment workflow (`Pending → Confirmed → Processing → Shipped → Delivered / Cancelled`) with once-only stock restoration, and customer directory.
+
+---
+
+## 3. Technology Stack
+
+### Frontend (`client/`)
+- React 19 + Vite 8
+- JavaScript (ES Modules)
+- Tailwind CSS v4 (`@tailwindcss/vite`)
+- React Router DOM v7
+- Axios (`withCredentials: true`)
+- Context API (`AuthContext`, `StorefrontContext`, `AppContext`)
+- Lucide React
+
+### Backend (`server/`)
+- Node.js (ES Modules) & Express.js
+- MongoDB Atlas & Mongoose
+- `bcryptjs` (password hashing)
+- `jsonwebtoken` + `cookie-parser` (HttpOnly JWT cookies)
+- `dotenv` & `cors`
+
+---
+
+## 4. Customer Functionality
+
+- Browse active footwear by category, UK size, color, price range (PKR), and sort order.
+- Register (`/register`) and sign in (`/login`) with persistent HttpOnly cookie sessions.
+- Save products to a DB-backed wishlist (`/wishlist`) and move items to bag with UK size selection.
+- Manage bag quantities (`/cart`) with live server-side stock validation.
+- Place Cash on Delivery (COD) orders (`/checkout`) with server-calculated pricing and automatic stock deduction.
+- Track orders (`/orders`, `/orders/:id`) via status timeline and cancel eligible (`pending` / `confirmed`) orders.
+
+---
+
+## 5. Seller Dashboard Functionality
+
+- Protected seller sign-in (`/seller/login`) with role verification (`role: "seller"`).
+- Store overview (`/seller`) showing real order counts, non-cancelled revenue, active/draft products, low-stock alerts, and recent orders.
+- Product management (`/seller/products`, `/seller/products/new`, `/seller/products/:id/edit`).
+- Category management (`/seller/categories`) with duplicate prevention and safe deletion.
+- Size-wise inventory editor (`/seller/inventory`) with configurable low-stock threshold.
+- Order management (`/seller/orders`, `/seller/orders/:id`) with validated status transitions and atomic once-only stock restoration on cancellation.
+- Customer directory (`/seller/customers`) showing order counts and non-cancelled spending.
+
+---
+
+## 6. Project Folder Structure
+
+```text
+STRIDE-Move Beyond Limit/
+├── .gitignore
+├── PROJECT_PROGRESS.md
+├── README.md
+├── client/
+│   ├── .env.example
+│   ├── index.html
+│   ├── package.json
+│   ├── vite.config.js
+│   └── src/
+│       ├── components/
+│       ├── context/
+│       ├── data/
+│       ├── hooks/
+│       ├── layouts/
+│       ├── pages/
+│       │   └── seller/
+│       ├── routes/
+│       ├── services/
+│       ├── utils/
+│       ├── App.jsx
+│       ├── index.css
+│       └── main.jsx
+└── server/
+    ├── .env.example
+    ├── app.js
+    ├── package.json
+    ├── server.js
+    ├── config/
+    ├── controllers/
+    ├── middleware/
+    ├── models/
+    ├── routes/
+    └── utils/
+```
+
+---
+
+## 7. Installation Instructions
+
+### Prerequisites
+- Node.js v18+ (tested on v24.20.0)
+- npm v9+ (tested on v11.19.0)
+- MongoDB Atlas account (or local MongoDB instance)
+
+```bash
+# Install backend dependencies
+cd server
+npm install
+
+# Install frontend dependencies
+cd ../client
+npm install
+```
+
+---
+
+## 8. Environment Variable Setup
+
+### Backend (`server/.env`)
+Copy `server/.env.example` to `server/.env`:
+```env
+PORT=5000
+MONGODB_URI=mongodb+srv://<username>:<password>@<cluster>.mongodb.net/stride?retryWrites=true&w=majority
+JWT_SECRET=replace_with_a_long_random_secret_string
+JWT_EXPIRES_IN=7d
+CLIENT_URL=http://localhost:5173
+
+# One-time Seller Account Seeding
+SELLER_NAME=STRIDE Seller Admin
+SELLER_EMAIL=seller@stride.pk
+SELLER_PASSWORD=replace_with_strong_password
+```
+
+### Frontend (`client/.env`)
+Copy `client/.env.example` to `client/.env`:
+```env
+VITE_API_BASE_URL=http://localhost:5000/api
+```
+
+---
+
+## 9. MongoDB Atlas Configuration
+
+1. Create a cluster in **MongoDB Atlas**.
+2. Create a database user with read/write permissions.
+3. Whitelist your IP address (`0.0.0.0/0` for development if needed) under **Network Access**.
+4. Copy the connection string into `MONGODB_URI` in `server/.env`.
+
+---
+
+## 10. Seller Account Seeding Instructions
+
+Public seller registration is intentionally disabled. Seed the seller account once from `server/`:
+
+```bash
+cd server
+npm run seed:seller
+```
+
+---
+
+## 11. Frontend and Backend Startup Commands
+
+```bash
+# Terminal 1 — Backend API (http://localhost:5000)
+cd server
+npm run dev
+
+# Terminal 2 — Frontend Client (http://localhost:5173)
+cd client
+npm run dev
+```
+
+---
+
+## 12. API Overview
+
+| Group | Endpoints | Access |
+|---|---|---|
+| **Health** | `GET /api/health` | Public |
+| **Auth** | `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me` | Public / Protected |
+| **Products** | `GET /api/products`, `GET /api/products/:id`, `GET /api/categories` | Public |
+| **Seller Catalog** | `POST /api/products`, `PUT /api/products/:id`, `DELETE /api/products/:id`, `GET /api/seller/products`, `PATCH /api/seller/inventory/:id`, `/api/seller/categories` | Seller |
+| **Seller Ops** | `GET /api/seller/dashboard`, `GET /api/seller/orders`, `GET /api/seller/orders/:id`, `PATCH /api/seller/orders/:id/status`, `GET /api/seller/customers` | Seller |
+| **Cart & Wishlist** | `/api/cart/*`, `/api/wishlist/*` | Customer |
+| **Orders** | `POST /api/orders`, `GET /api/orders`, `GET /api/orders/:id`, `POST /api/orders/:id/cancel` | Customer |
+
+---
+
+## 13. Testing Instructions
+
+```bash
+# Frontend lint & production build
+cd client
+npm run lint
+npm run build
+```
+
+With `server/.env` configured and both servers running:
+1. Verify `GET http://localhost:5000/api/health` shows `database.status: "connected"`.
+2. Sign in at `/seller/login`, create categories & active products, and verify they appear on `/shop` and `/`.
+3. Register a customer at `/register`, add items to bag/wishlist, place a COD order at `/checkout`, verify stock deduction, and test status updates & cancellation stock restoration from `/seller/orders`.
+
+---
+
+## 14. Deployment Preparation
+
+- Set `NODE_ENV=production` on the backend host so `errorMiddleware.js` hides stack traces and internal 500 error details, and `setAuthCookie` enables `secure: true` + `sameSite: 'none'` for cross-origin HTTPS cookies.
+- Set `CLIENT_URL` to your deployed frontend origin and `VITE_API_BASE_URL` to your deployed backend `/api` URL.
+- Build the frontend with `npm run build` in `client/` (`dist/`).

@@ -20,11 +20,10 @@ export default function SellerCategoriesPage() {
   const [submitting, setSubmitting] = useState(false);
 
   const loadCategories = useCallback(async () => {
-    setLoading(true);
-    setError('');
     try {
       const data = await fetchSellerCategories();
       setCategories(data);
+      setError('');
     } catch (err) {
       setError(err.response?.data?.message || 'Unable to load categories.');
     } finally {
@@ -33,8 +32,24 @@ export default function SellerCategoriesPage() {
   }, []);
 
   useEffect(() => {
-    loadCategories();
-  }, [loadCategories]);
+    let active = true;
+    fetchSellerCategories()
+      .then((data) => {
+        if (active) {
+          setCategories(data);
+          setError('');
+        }
+      })
+      .catch((err) => {
+        if (active) setError(err.response?.data?.message || 'Unable to load categories.');
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const resetForm = () => {
     setEditingId(null);

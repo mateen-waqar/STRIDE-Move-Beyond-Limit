@@ -1,6 +1,6 @@
 import { Eye, Heart } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { formatPKR } from '../utils/formatters.js';
+import { formatPKR, handleImageFallback } from '../utils/formatters.js';
 import { useStorefront } from '../hooks/useStorefront.js';
 
 export default function ProductCard({ product, onQuickView }) {
@@ -17,6 +17,7 @@ export default function ProductCard({ product, onQuickView }) {
             src={product.images?.[0]}
             alt={product.name}
             loading="lazy"
+            onError={handleImageFallback}
             className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
           />
         </Link>

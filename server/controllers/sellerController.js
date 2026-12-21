@@ -3,6 +3,7 @@ import Order from '../models/Order.js';
 import Product from '../models/Product.js';
 import User from '../models/User.js';
 import { ensureDatabaseConnected, isValidObjectId } from '../utils/dbCheck.js';
+import { escapeRegex } from '../utils/regex.js';
 import {
   ALLOWED_STATUS_TRANSITIONS,
   cancelOrderAndRestoreStock,
@@ -133,7 +134,7 @@ export async function getSellerOrders(req, res, next) {
     }
 
     if (search?.trim()) {
-      const regex = new RegExp(search.trim(), 'i');
+      const regex = new RegExp(escapeRegex(search.trim()), 'i');
       filter.$or = [
         { orderNumber: regex },
         { 'shippingAddress.fullName': regex },
@@ -288,7 +289,7 @@ export async function getSellerCustomers(req, res, next) {
     const filter = { role: 'customer' };
 
     if (search?.trim()) {
-      const regex = new RegExp(search.trim(), 'i');
+      const regex = new RegExp(escapeRegex(search.trim()), 'i');
       filter.$or = [{ name: regex }, { email: regex }, { phone: regex }];
     }
 

@@ -1,5 +1,5 @@
 import { useContext } from 'react';
-import { StorefrontContext } from '../context/StorefrontContext.jsx';
+import { StorefrontContext } from '../context/storefrontContextValue.js';
 
 export function useStorefront() {
   const context = useContext(StorefrontContext);

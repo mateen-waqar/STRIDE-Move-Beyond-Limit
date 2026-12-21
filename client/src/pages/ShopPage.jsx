@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { AlertCircle, RefreshCw, SlidersHorizontal, X } from 'lucide-react';
 import { fetchPublicCategories, fetchPublicProducts } from '../services/productService.js';
@@ -22,43 +22,54 @@ export default function ShopPage() {
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     fetchPublicCategories()
       .then(setCategories)
-      .catch(() => {
-        // Handled by product fetch error state
-      });
+      .catch(() => {});
   }, []);
 
-  const loadProducts = useCallback(async () => {
+  useEffect(() => {
+    let active = true;
+    const params = { sort: sortBy };
+    if (selectedCategory !== 'All') params.category = selectedCategory;
+    if (selectedSize) params.size = selectedSize;
+    if (selectedColor) params.color = selectedColor;
+    if (selectedPrice === 'under-20k') params.maxPrice = 19999;
+    if (selectedPrice === '20k-26k') {
+      params.minPrice = 20000;
+      params.maxPrice = 26000;
+    }
+    if (selectedPrice === 'above-26k') params.minPrice = 26001;
+
+    fetchPublicProducts(params)
+      .then((items) => {
+        if (active) {
+          setProducts(items);
+          setError('');
+        }
+      })
+      .catch((err) => {
+        if (active) {
+          setError(err.response?.data?.message || 'Unable to load products from the server.');
+          setProducts([]);
+        }
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [selectedCategory, selectedSize, selectedColor, selectedPrice, sortBy, reloadKey]);
+
+  const retryLoad = () => {
     setLoading(true);
     setError('');
-    try {
-      const params = { sort: sortBy };
-      if (selectedCategory !== 'All') params.category = selectedCategory;
-      if (selectedSize) params.size = selectedSize;
-      if (selectedColor) params.color = selectedColor;
-      if (selectedPrice === 'under-20k') params.maxPrice = 19999;
-      if (selectedPrice === '20k-26k') {
-        params.minPrice = 20000;
-        params.maxPrice = 26000;
-      }
-      if (selectedPrice === 'above-26k') params.minPrice = 26001;
-
-      const items = await fetchPublicProducts(params);
-      setProducts(items);
-    } catch (err) {
-      setError(err.response?.data?.message || 'Unable to load products from the server.');
-      setProducts([]);
-    } finally {
-      setLoading(false);
-    }
-  }, [selectedCategory, selectedSize, selectedColor, selectedPrice, sortBy]);
-
-  useEffect(() => {
-    loadProducts();
-  }, [loadProducts]);
+    setReloadKey((k) => k + 1);
+  };
 
   const handleCategoryChange = (category) => {
     setSelectedCategory(category);
@@ -161,7 +172,7 @@ export default function ShopPage() {
                 <p className="mt-3 text-sm font-medium text-red-800">{error}</p>
                 <button
                   type="button"
-                  onClick={loadProducts}
+                  onClick={retryLoad}
                   className="mt-4 inline-flex items-center gap-2 bg-neutral-950 px-5 py-2.5 text-xs font-semibold text-white uppercase"
                 >
                   <RefreshCw className="h-3.5 w-3.5" />
