@@ -5,6 +5,10 @@ import Order from '../models/Order.js';
 import Product from '../models/Product.js';
 import { ensureDatabaseConnected, isValidObjectId } from '../utils/dbCheck.js';
 import { calculateShippingFee } from '../utils/pricing.js';
+import {
+  cancelOrderAndRestoreStock,
+  CUSTOMER_CANCELLABLE_STATUSES,
+} from '../utils/orderWorkflow.js';
 
 function generateOrderNumber() {
   const datePart = new Date().toISOString().slice(0, 10).replace(/-/g, '');
@@ -299,6 +303,75 @@ export async function getMyOrderById(req, res, next) {
     }
 
     res.status(200).json({ success: true, order });
+  } catch (error) {
+    next(error);
+  }
+}
+
+/**
+ * POST /api/orders/:id/cancel (Customer cancels own eligible order)
+ */
+export async function cancelMyOrder(req, res, next) {
+  try {
+    const { id } = req.params;
+    if (!isValidObjectId(id)) {
+      return res.status(400).json({ success: false, message: 'Invalid order ID.' });
+    }
+
+    if (!ensureDatabaseConnected(res)) return;
+
+    const existing = await Order.findById(id);
+    if (!existing) {
+      return res.status(404).json({ success: false, message: 'Order not found.' });
+    }
+
+    if (existing.user.toString() !== req.user._id.toString()) {
+      return res.status(403).json({
+        success: false,
+        message: 'Access denied. You can only cancel your own orders.',
+      });
+    }
+
+    if (existing.orderStatus === 'cancelled') {
+      return res.status(400).json({
+        success: false,
+        message: 'Order has already been cancelled.',
+      });
+    }
+
+    if (existing.orderStatus === 'delivered') {
+      return res.status(400).json({
+        success: false,
+        message: 'Delivered orders cannot be cancelled.',
+      });
+    }
+
+    if (!CUSTOMER_CANCELLABLE_STATUSES.includes(existing.orderStatus)) {
+      return res.status(400).json({
+        success: false,
+        message: `Orders in "${existing.orderStatus}" status cannot be cancelled by customer.`,
+      });
+    }
+
+    const cancelled = await cancelOrderAndRestoreStock({
+      orderId: existing._id,
+      cancelledBy: 'customer',
+      reason: req.body?.reason || 'Cancelled by customer',
+      allowedCurrentStatuses: CUSTOMER_CANCELLABLE_STATUSES,
+    });
+
+    if (!cancelled) {
+      return res.status(409).json({
+        success: false,
+        message: 'Order could not be cancelled or was already cancelled.',
+      });
+    }
+
+    res.status(200).json({
+      success: true,
+      message: 'Order cancelled and stock restored.',
+      order: cancelled,
+    });
   } catch (error) {
     next(error);
   }

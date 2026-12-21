@@ -23,6 +23,9 @@ import SellerNewProductPage from '../pages/seller/SellerNewProductPage.jsx';
 import SellerEditProductPage from '../pages/seller/SellerEditProductPage.jsx';
 import SellerCategoriesPage from '../pages/seller/SellerCategoriesPage.jsx';
 import SellerInventoryPage from '../pages/seller/SellerInventoryPage.jsx';
+import SellerOrdersPage from '../pages/seller/SellerOrdersPage.jsx';
+import SellerOrderDetailPage from '../pages/seller/SellerOrderDetailPage.jsx';
+import SellerCustomersPage from '../pages/seller/SellerCustomersPage.jsx';
 import SellerPlaceholderPage from '../pages/seller/SellerPlaceholderPage.jsx';
 import NotFoundPage from '../pages/NotFoundPage.jsx';
 
@@ -109,26 +112,9 @@ export default function AppRoutes() {
           <Route path="products/:id/edit" element={<SellerEditProductPage />} />
           <Route path="categories" element={<SellerCategoriesPage />} />
           <Route path="inventory" element={<SellerInventoryPage />} />
-          <Route
-            path="orders"
-            element={
-              <SellerPlaceholderPage
-                title="Orders"
-                phase="Phase 5 / 6"
-                description="Order management and fulfillment tracking will be implemented in the Orders & Checkout phase."
-              />
-            }
-          />
-          <Route
-            path="customers"
-            element={
-              <SellerPlaceholderPage
-                title="Customers"
-                phase="Upcoming Phase"
-                description="Customer directory and order history overview will be connected once checkout and orders are live."
-              />
-            }
-          />
+          <Route path="orders" element={<SellerOrdersPage />} />
+          <Route path="orders/:id" element={<SellerOrderDetailPage />} />
+          <Route path="customers" element={<SellerCustomersPage />} />
           <Route
             path="analytics"
             element={

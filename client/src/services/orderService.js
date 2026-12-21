@@ -14,3 +14,8 @@ export async function fetchMyOrderByIdApi(id) {
   const response = await api.get(`/orders/${id}`);
   return response.data.order;
 }
+
+export async function cancelMyOrderApi(id, reason = '') {
+  const response = await api.post(`/orders/${id}/cancel`, { reason });
+  return response.data;
+}

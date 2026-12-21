@@ -10,7 +10,13 @@ import {
   getSellerProducts,
   updateProductInventory,
 } from '../controllers/productController.js';
-import { getSellerDashboard } from '../controllers/sellerController.js';
+import {
+  getSellerCustomers,
+  getSellerDashboard,
+  getSellerOrderById,
+  getSellerOrders,
+  updateSellerOrderStatus,
+} from '../controllers/sellerController.js';
 import { authorizeRoles, protect } from '../middleware/authMiddleware.js';
 
 const router = Router();
@@ -39,5 +45,11 @@ router.get('/categories', getSellerCategories);
 router.post('/categories', createCategory);
 router.put('/categories/:id', updateCategory);
 router.delete('/categories/:id', deleteCategory);
+
+router.get('/orders', getSellerOrders);
+router.get('/orders/:id', getSellerOrderById);
+router.patch('/orders/:id/status', updateSellerOrderStatus);
+
+router.get('/customers', getSellerCustomers);
 
 export default router;

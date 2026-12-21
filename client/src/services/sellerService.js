@@ -56,3 +56,23 @@ export async function deleteCategory(id) {
   const response = await api.delete(`/seller/categories/${id}`);
   return response.data;
 }
+
+export async function fetchSellerOrders(params = {}) {
+  const response = await api.get('/seller/orders', { params });
+  return response.data;
+}
+
+export async function fetchSellerOrderById(id) {
+  const response = await api.get(`/seller/orders/${id}`);
+  return response.data;
+}
+
+export async function updateSellerOrderStatus(id, status, reason = '') {
+  const response = await api.patch(`/seller/orders/${id}/status`, { status, reason });
+  return response.data;
+}
+
+export async function fetchSellerCustomers(params = {}) {
+  const response = await api.get('/seller/customers', { params });
+  return response.data;
+}

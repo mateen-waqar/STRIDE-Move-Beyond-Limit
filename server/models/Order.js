@@ -58,6 +58,26 @@ const shippingAddressSchema = new mongoose.Schema(
   { _id: false }
 );
 
+const statusHistorySchema = new mongoose.Schema(
+  {
+    status: {
+      type: String,
+      enum: ['pending', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled'],
+      required: true,
+    },
+    changedAt: {
+      type: Date,
+      default: Date.now,
+    },
+    note: {
+      type: String,
+      trim: true,
+      default: '',
+    },
+  },
+  { _id: false }
+);
+
 const orderSchema = new mongoose.Schema(
   {
     orderNumber: {
@@ -114,11 +134,25 @@ const orderSchema = new mongoose.Schema(
       enum: ['pending', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled'],
       default: 'pending',
     },
+    statusHistory: {
+      type: [statusHistorySchema],
+      default: () => [{ status: 'pending', changedAt: new Date(), note: 'Order placed (COD)' }],
+    },
+    stockRestored: {
+      type: Boolean,
+      default: false,
+    },
+    cancellation: {
+      cancelledAt: { type: Date, default: null },
+      cancelledBy: { type: String, enum: ['customer', 'seller', null], default: null },
+      reason: { type: String, trim: true, default: '' },
+    },
   },
   { timestamps: true }
 );
 
 orderSchema.index({ user: 1, createdAt: -1 });
+orderSchema.index({ orderStatus: 1, createdAt: -1 });
 
 const Order = mongoose.model('Order', orderSchema);
 
