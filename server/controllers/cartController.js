@@ -3,6 +3,8 @@ import Product from '../models/Product.js';
 import { ensureDatabaseConnected, isValidObjectId } from '../utils/dbCheck.js';
 import { calculateShippingFee } from '../utils/pricing.js';
 
+const MAX_GUEST_ITEMS = 100;
+
 function formatCartPayload(cartDoc) {
   const validItems = (cartDoc?.items || []).filter(
     (item) => item.product && item.product.status === 'active'
@@ -140,6 +142,91 @@ export async function addCartItem(req, res, next) {
       success: true,
       message: 'Added to shopping bag.',
       cart: formatCartPayload(populated),
+    });
+  } catch (error) {
+    next(error);
+  }
+}
+
+/**
+ * POST /api/cart/merge
+ * Adds a guest bag to the account bag at sign-in. Quantities for the same product,
+ * size and color are combined, and capped so a size never exceeds its stock.
+ * Items that cannot be kept in full are reported in `notices` instead of failing the merge.
+ */
+export async function mergeGuestCart(req, res, next) {
+  try {
+    const { items, mergeId } = req.body;
+
+    if (!Array.isArray(items) || items.length > MAX_GUEST_ITEMS) {
+      return res.status(400).json({
+        success: false,
+        message: `Guest items must be a list of at most ${MAX_GUEST_ITEMS} items.`,
+      });
+    }
+
+    if (!ensureDatabaseConnected(res)) return;
+
+    const cart =
+      (await Cart.findOne({ user: req.user._id })) || new Cart({ user: req.user._id, items: [] });
+    const cleanMergeId = typeof mergeId === 'string' ? mergeId.slice(0, 100) : null;
+    const alreadyMerged = Boolean(cleanMergeId) && cart.lastGuestMergeId === cleanMergeId;
+    const notices = new Set();
+
+    if (!alreadyMerged) {
+      const productIds = items
+        .map((item) => item?.productId)
+        .filter((id) => typeof id === 'string' && isValidObjectId(id));
+      const products = await Product.find({
+        _id: { $in: productIds },
+        status: 'active',
+        gender: 'Men',
+      });
+      const productsById = new Map(products.map((p) => [p._id.toString(), p]));
+
+      for (const guestItem of items) {
+        const qty = Number(guestItem?.quantity);
+        if (!Number.isInteger(qty) || qty < 1) continue;
+
+        const product = productsById.get(String(guestItem.productId));
+        const size = String(guestItem.size || '').trim();
+        const sizeEntry = product?.sizes.find((s) => s.size === size);
+        if (!sizeEntry || sizeEntry.stock < 1) {
+          const name = product?.name || String(guestItem.name || 'An item').slice(0, 120);
+          notices.add(`${name}${size ? ` (${size})` : ''} is no longer available.`);
+          continue;
+        }
+
+        const color = String(guestItem.color || product.colors?.[0]?.name || 'Default').trim();
+        const sameSize = cart.items.filter(
+          (item) => item.product.toString() === product._id.toString() && item.size === size
+        );
+        const existingItem = sameSize.find((item) => item.color === color);
+
+        // Stock is tracked per size, so every color of this size shares the same limit
+        const inBag = sameSize.reduce((sum, item) => sum + item.quantity, 0);
+        const addable = Math.min(qty, Math.max(0, sizeEntry.stock - inBag));
+        if (addable < qty) {
+          notices.add(`Only ${sizeEntry.stock} pair(s) available for ${product.name} (${size}).`);
+        }
+        if (addable === 0) continue;
+
+        if (existingItem) {
+          existingItem.quantity += addable;
+        } else {
+          cart.items.push({ product: product._id, size, color, quantity: addable });
+        }
+      }
+
+      cart.lastGuestMergeId = cleanMergeId;
+      await cart.save();
+    }
+
+    const populated = await getPopulatedCart(req.user._id);
+    res.status(200).json({
+      success: true,
+      cart: formatCartPayload(populated),
+      notices: [...notices],
     });
   } catch (error) {
     next(error);

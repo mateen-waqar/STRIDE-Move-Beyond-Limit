@@ -5,14 +5,20 @@ import {
   addCartItemApi,
   clearCartApi,
   fetchCart,
+  mergeGuestCartApi,
   removeCartItemApi,
   updateCartItemApi,
 } from '../services/cartService.js';
 import {
   addWishlistApi,
   fetchWishlist,
+  mergeGuestWishlistApi,
   removeWishlistApi,
 } from '../services/wishlistService.js';
+
+const CART_KEY = 'stride_cart';
+const WISHLIST_KEY = 'stride_wishlist_items';
+const PENDING_MERGE_KEY = 'stride_cart_pending_merge';
 
 function readStorage(key, fallback) {
   try {
@@ -23,65 +29,133 @@ function readStorage(key, fallback) {
   }
 }
 
+function writeStorage(key, value) {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+/**
+ * Returns the ID for merging this guest bag. The same unchanged bag keeps its ID until the
+ * merge succeeds, so the server can recognise a retry and not add the items twice.
+ */
+function getMergeId(items) {
+  const snapshot = JSON.stringify(items);
+  const pending = readStorage(PENDING_MERGE_KEY, null);
+  if (pending?.snapshot === snapshot) return pending.id;
+  const id = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+  writeStorage(PENDING_MERGE_KEY, { id, snapshot });
+  return id;
+}
+
+/** Loads the account bag, first adding any items from the guest bag. */
+async function syncCart(guestItems) {
+  // Entries with an _id are copies of an account bag that older versions left behind on sign-out
+  const items = guestItems
+    .filter((item) => !item._id)
+    .map(({ productId, name, size, color, quantity }) => ({
+      productId,
+      name,
+      size,
+      color,
+      quantity,
+    }));
+  if (items.length === 0) {
+    const serverCart = await fetchCart();
+    return { items: serverCart?.items || [], message: '', merged: true };
+  }
+
+  try {
+    const { cart, notices = [] } = await mergeGuestCartApi(items, getMergeId(items));
+    writeStorage(PENDING_MERGE_KEY, null);
+    return { items: cart?.items || [], message: notices.join(' '), merged: true };
+  } catch {
+    const serverCart = await fetchCart();
+    return {
+      items: serverCart?.items || [],
+      message: 'We could not add your earlier items to your bag. Refresh the page to try again.',
+      merged: false,
+    };
+  }
+}
+
+/** Loads the account wishlist, first adding any items from the guest wishlist. */
+async function syncWishlist(guestItems) {
+  const productIds = guestItems.map((item) => item._id || item.id).filter(Boolean);
+  if (productIds.length === 0) {
+    return { items: await fetchWishlist(), merged: true };
+  }
+  try {
+    return { items: await mergeGuestWishlistApi(productIds), merged: true };
+  } catch {
+    return { items: await fetchWishlist(), merged: false };
+  }
+}
+
 export function StorefrontProvider({ children }) {
   const { user, isAuthenticated } = useAuth();
   const isCustomer = isAuthenticated && user?.role === 'customer';
+  const customerId = isCustomer ? user.id : null;
 
-  const [cart, setCart] = useState(() => readStorage('stride_cart', []));
-  const [wishlist, setWishlist] = useState(() => readStorage('stride_wishlist_items', []));
+  // Guest items live in localStorage; account items live on the server. They are kept apart so
+  // signing out never turns the account bag into a guest bag.
+  const [guestCart, setGuestCart] = useState(() => readStorage(CART_KEY, []));
+  const [guestWishlist, setGuestWishlist] = useState(() => readStorage(WISHLIST_KEY, []));
+  const [accountCart, setAccountCart] = useState(null);
+  const [accountWishlist, setAccountWishlist] = useState(null);
   const [cartError, setCartError] = useState('');
   const [isSearchOpen, setIsSearchOpen] = useState(false);
+
+  const isCartReady = !isCustomer || accountCart !== null;
+  const cart = isCustomer && accountCart ? accountCart : guestCart;
+  const wishlist = isCustomer && accountWishlist ? accountWishlist : guestWishlist;
 
   const refreshCart = useCallback(async () => {
     if (!isCustomer) return;
     try {
       const serverCart = await fetchCart();
-      setCart(serverCart?.items || []);
+      setAccountCart(serverCart?.items || []);
       setCartError('');
     } catch {
       // Keep current state if transient network error occurs
     }
   }, [isCustomer]);
 
+  useEffect(() => writeStorage(CART_KEY, guestCart), [guestCart]);
+  useEffect(() => writeStorage(WISHLIST_KEY, guestWishlist), [guestWishlist]);
+
   useEffect(() => {
+    if (!customerId) return undefined;
     let active = true;
-    if (isCustomer) {
-      fetchCart()
-        .then((serverCart) => {
-          if (active) {
-            setCart(serverCart?.items || []);
-            setCartError('');
-          }
-        })
-        .catch(() => {});
-      fetchWishlist()
-        .then((items) => {
-          if (active) setWishlist(items);
-        })
-        .catch(() => {});
-    }
+
+    // Read from storage, not state, so a bag already merged in another tab is not merged again
+    syncCart(readStorage(CART_KEY, []))
+      .then(({ items, message, merged }) => {
+        if (merged) setGuestCart([]);
+        if (active) {
+          setAccountCart(items);
+          setCartError(message);
+        }
+      })
+      .catch(() => {
+        if (active) setCartError('We could not load your bag. Refresh the page to try again.');
+      });
+    syncWishlist(readStorage(WISHLIST_KEY, []))
+      .then(({ items, merged }) => {
+        if (merged) setGuestWishlist([]);
+        if (active) setAccountWishlist(items);
+      })
+      .catch(() => {});
+
     return () => {
       active = false;
+      setAccountCart(null);
+      setAccountWishlist(null);
+      setCartError('');
     };
-  }, [isCustomer]);
-
-  useEffect(() => {
-    if (isCustomer) return;
-    try {
-      localStorage.setItem('stride_cart', JSON.stringify(cart));
-    } catch {
-      // Ignore storage quota errors
-    }
-  }, [cart, isCustomer]);
-
-  useEffect(() => {
-    if (isCustomer) return;
-    try {
-      localStorage.setItem('stride_wishlist_items', JSON.stringify(wishlist));
-    } catch {
-      // Ignore storage quota errors
-    }
-  }, [wishlist, isCustomer]);
+  }, [customerId]);
 
   const addToCart = async (product, size, color, quantity = 1) => {
     setCartError('');
@@ -100,7 +174,7 @@ export function StorefrontProvider({ children }) {
           color: selectedColor,
           quantity,
         });
-        setCart(serverCart?.items || []);
+        setAccountCart(serverCart?.items || []);
         return { success: true };
       } catch (err) {
         const message = err.response?.data?.message || 'Unable to add item to bag.';
@@ -110,7 +184,7 @@ export function StorefrontProvider({ children }) {
     }
 
     const itemKey = `${productId}__${selectedSize}__${selectedColor}`;
-    setCart((prev) => {
+    setGuestCart((prev) => {
       const existing = prev.find((item) => (item._id || item.key) === itemKey);
       if (existing) {
         return prev.map((item) =>
@@ -142,7 +216,7 @@ export function StorefrontProvider({ children }) {
     if (isCustomer) {
       try {
         const serverCart = await updateCartItemApi(itemIdOrKey, quantity);
-        setCart(serverCart?.items || []);
+        setAccountCart(serverCart?.items || []);
       } catch (err) {
         setCartError(err.response?.data?.message || 'Unable to update quantity.');
       }
@@ -150,10 +224,10 @@ export function StorefrontProvider({ children }) {
     }
 
     if (quantity <= 0) {
-      setCart((prev) => prev.filter((item) => (item._id || item.key) !== itemIdOrKey));
+      setGuestCart((prev) => prev.filter((item) => (item._id || item.key) !== itemIdOrKey));
       return;
     }
-    setCart((prev) =>
+    setGuestCart((prev) =>
       prev.map((item) =>
         (item._id || item.key) === itemIdOrKey ? { ...item, quantity } : item
       )
@@ -165,13 +239,13 @@ export function StorefrontProvider({ children }) {
     if (isCustomer) {
       try {
         const serverCart = await removeCartItemApi(itemIdOrKey);
-        setCart(serverCart?.items || []);
+        setAccountCart(serverCart?.items || []);
       } catch (err) {
         setCartError(err.response?.data?.message || 'Unable to remove item.');
       }
       return;
     }
-    setCart((prev) => prev.filter((item) => (item._id || item.key) !== itemIdOrKey));
+    setGuestCart((prev) => prev.filter((item) => (item._id || item.key) !== itemIdOrKey));
   };
 
   const clearCart = async () => {
@@ -179,13 +253,13 @@ export function StorefrontProvider({ children }) {
     if (isCustomer) {
       try {
         await clearCartApi();
-        setCart([]);
+        setAccountCart([]);
       } catch (err) {
         setCartError(err.response?.data?.message || 'Unable to clear bag.');
       }
       return;
     }
-    setCart([]);
+    setGuestCart([]);
   };
 
   const toggleWishlist = async (productOrId) => {
@@ -200,14 +274,14 @@ export function StorefrontProvider({ children }) {
         const updated = exists
           ? await removeWishlistApi(targetId)
           : await addWishlistApi(targetId);
-        setWishlist(updated);
+        setAccountWishlist(updated);
       } catch {
         // Ignore transient errors
       }
       return;
     }
 
-    setWishlist((prev) => {
+    setGuestWishlist((prev) => {
       if (exists) {
         return prev.filter((item) => (item._id || item.id) !== targetId);
       }
@@ -236,6 +310,7 @@ export function StorefrontProvider({ children }) {
 
   const value = {
     cart,
+    isCartReady,
     cartCount,
     cartSubtotal,
     shippingFee,
