@@ -8,11 +8,20 @@ import {
   removeCartItemApi,
   updateCartItemApi,
 } from '../services/cartService.js';
+import { fetchStoreSettings } from '../services/storeService.js';
 import {
   addWishlistApi,
   fetchWishlist,
   removeWishlistApi,
 } from '../services/wishlistService.js';
+
+// Matches the server defaults; replaced as soon as the saved settings load
+const DEFAULT_STORE_SETTINGS = {
+  shippingFee: 500,
+  freeShippingThreshold: 25000,
+  supportEmail: '',
+  supportPhone: '',
+};
 
 function readStorage(key, fallback) {
   try {
@@ -31,6 +40,21 @@ export function StorefrontProvider({ children }) {
   const [wishlist, setWishlist] = useState(() => readStorage('stride_wishlist_items', []));
   const [cartError, setCartError] = useState('');
   const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [storeSettings, setStoreSettings] = useState(DEFAULT_STORE_SETTINGS);
+
+  const refreshStoreSettings = useCallback(
+    () =>
+      fetchStoreSettings()
+        .then((settings) => setStoreSettings(settings))
+        .catch(() => {
+          // Keep current settings if the request fails
+        }),
+    []
+  );
+
+  useEffect(() => {
+    refreshStoreSettings();
+  }, [refreshStoreSettings]);
 
   const refreshCart = useCallback(async () => {
     if (!isCustomer) return;
@@ -231,7 +255,10 @@ export function StorefrontProvider({ children }) {
     [cart]
   );
 
-  const shippingFee = cartSubtotal > 0 && cartSubtotal < 25000 ? 500 : 0;
+  const shippingFee =
+    cartSubtotal > 0 && cartSubtotal < storeSettings.freeShippingThreshold
+      ? storeSettings.shippingFee
+      : 0;
   const cartTotal = cartSubtotal + shippingFee;
 
   const value = {
@@ -253,6 +280,8 @@ export function StorefrontProvider({ children }) {
     isWishlisted,
     isSearchOpen,
     setIsSearchOpen,
+    storeSettings,
+    refreshStoreSettings,
   };
 
   return <StorefrontContext.Provider value={value}>{children}</StorefrontContext.Provider>;

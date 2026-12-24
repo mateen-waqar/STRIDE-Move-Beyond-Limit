@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AlertCircle, Minus, Plus, ShoppingBag, Trash2 } from 'lucide-react';
 import { formatPKR } from '../utils/formatters.js';
@@ -15,8 +16,16 @@ export default function CartPage() {
     updateCartQuantity,
     removeFromCart,
     clearCart,
+    storeSettings,
+    refreshStoreSettings,
   } = useStorefront();
   const navigate = useNavigate();
+  const alwaysFreeShipping =
+    storeSettings.shippingFee === 0 || storeSettings.freeShippingThreshold === 0;
+
+  useEffect(() => {
+    refreshStoreSettings();
+  }, [refreshStoreSettings]);
 
   const handleCheckout = () => {
     if (!isAuthenticated) {
@@ -177,7 +186,11 @@ export default function CartPage() {
                   {isAuthenticated ? 'Proceed to Checkout' : 'Sign In to Checkout'}
                 </button>
                 <p className="mt-3 text-center text-[11px] text-neutral-500">
-                  Cash on Delivery (COD) &bull; Complimentary shipping over PKR 25,000.
+                  Cash on Delivery (COD) &bull; Complimentary shipping{' '}
+                  {alwaysFreeShipping
+                    ? 'on every order'
+                    : `from ${formatPKR(storeSettings.freeShippingThreshold)}`}
+                  .
                 </p>
               </div>
             </div>

@@ -4,6 +4,7 @@ import Product from '../models/Product.js';
 import User from '../models/User.js';
 import { ensureDatabaseConnected, isValidObjectId } from '../utils/dbCheck.js';
 import { escapeRegex } from '../utils/regex.js';
+import { getStoreSettings } from '../utils/storeSettings.js';
 import {
   ALLOWED_STATUS_TRANSITIONS,
   cancelOrderAndRestoreStock,
@@ -14,9 +15,12 @@ export async function getSellerDashboard(req, res, next) {
   try {
     if (!ensureDatabaseConnected(res)) return;
 
-    const parsedThreshold = Number(req.query.lowStockThreshold);
+    // Falls back to the seller's saved threshold when the query does not set one
+    const parsedThreshold = parseFloat(req.query.lowStockThreshold);
     const lowStockThreshold =
-      !Number.isNaN(parsedThreshold) && parsedThreshold >= 0 ? parsedThreshold : 5;
+      !Number.isNaN(parsedThreshold) && parsedThreshold >= 0
+        ? parsedThreshold
+        : (await getStoreSettings()).lowStockThreshold;
 
     const [
       totalProducts,

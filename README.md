@@ -57,6 +57,8 @@ A full-stack MERN e-commerce SaaS-style platform for a premium single-brand foot
 - Size-wise inventory editor (`/seller/inventory`) with configurable low-stock threshold.
 - Order management (`/seller/orders`, `/seller/orders/:id`) with validated status transitions and atomic once-only stock restoration on cancellation.
 - Customer directory (`/seller/customers`) showing order counts and non-cancelled spending.
+- Analytics (`/seller/analytics`) with revenue over time, period comparison, top products, category sales, and order status. Days are counted in Pakistan time.
+- Store settings (`/seller/settings`) for the shipping fee, free shipping threshold, low-stock threshold, and support contact details.
 
 ---
 
@@ -187,7 +189,8 @@ npm run dev
 | **Auth** | `POST /api/auth/register`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me` | Public / Protected |
 | **Products** | `GET /api/products`, `GET /api/products/:id`, `GET /api/categories` | Public |
 | **Seller Catalog** | `POST /api/products`, `PUT /api/products/:id`, `DELETE /api/products/:id`, `GET /api/seller/products`, `PATCH /api/seller/inventory/:id`, `/api/seller/categories` | Seller |
-| **Seller Ops** | `GET /api/seller/dashboard`, `GET /api/seller/orders`, `GET /api/seller/orders/:id`, `PATCH /api/seller/orders/:id/status`, `GET /api/seller/customers` | Seller |
+| **Seller Ops** | `GET /api/seller/dashboard`, `GET /api/seller/orders`, `GET /api/seller/orders/:id`, `PATCH /api/seller/orders/:id/status`, `GET /api/seller/customers`, `GET /api/seller/analytics?range=7d\|30d\|12w\|12m`, `GET /api/seller/settings`, `PUT /api/seller/settings` | Seller |
+| **Store** | `GET /api/settings`, `POST /api/newsletter` | Public |
 | **Cart & Wishlist** | `/api/cart/*`, `/api/wishlist/*` | Customer |
 | **Orders** | `POST /api/orders`, `GET /api/orders`, `GET /api/orders/:id`, `POST /api/orders/:id/cancel` | Customer |
 
