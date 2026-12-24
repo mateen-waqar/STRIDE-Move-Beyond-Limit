@@ -29,7 +29,7 @@ async function seedMensCatalog() {
             status: 'active',
           },
         },
-        { upsert: true, new: true }
+        { upsert: true, returnDocument: 'after' }
       );
       allowedIds.push(doc._id);
     }

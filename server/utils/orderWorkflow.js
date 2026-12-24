@@ -18,12 +18,14 @@ export function canTransitionStatus(currentStatus, nextStatus) {
   return allowed.includes(nextStatus);
 }
 
-function isTransactionUnsupportedError(error) {
+export function isTransactionUnsupportedError(error) {
   const msg = error?.message || '';
   return (
     error?.code === 20 ||
     msg.includes('Transaction numbers are only allowed on a replica set') ||
-    msg.includes('transactions are not supported')
+    msg.includes('transactions are not supported') ||
+    // How the driver reports it when the transaction's first operation is a write
+    msg.includes('does not support retryable writes')
   );
 }
 
@@ -71,7 +73,7 @@ export async function cancelOrderAndRestoreStock({
           },
         },
       },
-      { new: true, session }
+      { returnDocument: 'after', session }
     );
 
     if (!updatedOrder) {

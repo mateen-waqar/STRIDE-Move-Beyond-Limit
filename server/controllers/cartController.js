@@ -41,11 +41,25 @@ function formatCartPayload(cartDoc) {
 }
 
 async function getPopulatedCart(userId) {
-  return Cart.findOne({ user: userId }).populate({
+  const cart = await Cart.findOne({ user: userId }).populate({
     path: 'items.product',
     select: 'name price images sizes colors status category',
     populate: { path: 'category', select: 'name' },
   });
+
+  // Archived or deleted products are hidden from the bag, so also remove them from
+  // the saved cart. Otherwise checkout rejects an item the customer cannot see.
+  const unavailableIds = (cart?.items || [])
+    .filter((item) => item.product?.status !== 'active')
+    .map((item) => item._id);
+  if (unavailableIds.length > 0) {
+    await Cart.updateOne(
+      { _id: cart._id },
+      { $pull: { items: { _id: { $in: unavailableIds } } } }
+    );
+  }
+
+  return cart;
 }
 
 export async function getCart(req, res, next) {
