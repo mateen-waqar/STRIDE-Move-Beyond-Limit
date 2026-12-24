@@ -17,6 +17,8 @@ import {
   getSellerOrders,
   updateSellerOrderStatus,
 } from '../controllers/sellerController.js';
+import { getSellerAnalytics } from '../controllers/analyticsController.js';
+import { getSellerSettings, updateSellerSettings } from '../controllers/settingsController.js';
 import { authorizeRoles, protect } from '../middleware/authMiddleware.js';
 
 const router = Router();
@@ -51,5 +53,10 @@ router.get('/orders/:id', getSellerOrderById);
 router.patch('/orders/:id/status', updateSellerOrderStatus);
 
 router.get('/customers', getSellerCustomers);
+
+router.get('/analytics', getSellerAnalytics);
+
+router.get('/settings', getSellerSettings);
+router.put('/settings', updateSellerSettings);
 
 export default router;

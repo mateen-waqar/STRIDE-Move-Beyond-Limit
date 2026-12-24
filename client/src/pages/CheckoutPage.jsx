@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { AlertCircle, ArrowRight, Banknote, ShoppingBag } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth.js';
@@ -18,8 +18,13 @@ const PROVINCES = [
 
 export default function CheckoutPage() {
   const { user } = useAuth();
-  const { cart, cartSubtotal, shippingFee, cartTotal, refreshCart } = useStorefront();
+  const { cart, cartSubtotal, shippingFee, cartTotal, refreshCart, refreshStoreSettings } =
+    useStorefront();
   const navigate = useNavigate();
+
+  useEffect(() => {
+    refreshStoreSettings();
+  }, [refreshStoreSettings]);
 
   const [fullName, setFullName] = useState(user?.name || '');
   const [email, setEmail] = useState(user?.email || '');
