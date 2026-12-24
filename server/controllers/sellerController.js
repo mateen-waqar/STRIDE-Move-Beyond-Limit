@@ -235,6 +235,7 @@ export async function updateSellerOrderStatus(req, res, next) {
         orderId: order._id,
         cancelledBy: 'seller',
         reason: reason || 'Cancelled by seller',
+        allowedCurrentStatuses: [order.orderStatus],
       });
 
       if (!cancelled) {
@@ -257,18 +258,33 @@ export async function updateSellerOrderStatus(req, res, next) {
       });
     }
 
-    order.orderStatus = nextStatus;
-    if (nextStatus === 'delivered' && order.paymentMethod === 'COD') {
-      order.paymentStatus = 'paid';
-    }
-    order.statusHistory.push({
-      status: nextStatus,
-      changedAt: new Date(),
-      note: reason?.trim() || `Status updated to ${nextStatus}`,
-    });
+    // Only update if the status is still the one checked above, so a simultaneous
+    // cancellation is never overwritten after its stock has been restored.
+    const populated = await Order.findOneAndUpdate(
+      { _id: order._id, orderStatus: order.orderStatus },
+      {
+        $set: {
+          orderStatus: nextStatus,
+          ...(nextStatus === 'delivered' &&
+            order.paymentMethod === 'COD' && { paymentStatus: 'paid' }),
+        },
+        $push: {
+          statusHistory: {
+            status: nextStatus,
+            changedAt: new Date(),
+            note: String(reason || '').trim() || `Status updated to ${nextStatus}`,
+          },
+        },
+      },
+      { returnDocument: 'after' }
+    ).populate('user', 'name email phone createdAt');
 
-    await order.save();
-    const populated = await Order.findById(order._id).populate('user', 'name email phone createdAt');
+    if (!populated) {
+      return res.status(409).json({
+        success: false,
+        message: 'Order was changed by someone else. Refresh and try again.',
+      });
+    }
 
     res.status(200).json({
       success: true,

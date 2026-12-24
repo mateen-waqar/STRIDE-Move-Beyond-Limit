@@ -8,6 +8,7 @@ import { calculateShippingFee } from '../utils/pricing.js';
 import {
   cancelOrderAndRestoreStock,
   CUSTOMER_CANCELLABLE_STATUSES,
+  isTransactionUnsupportedError,
 } from '../utils/orderWorkflow.js';
 
 function generateOrderNumber() {
@@ -49,15 +50,6 @@ function buildSanitizedAddress(addr) {
     province: String(addr.province).trim(),
     postalCode: addr.postalCode ? String(addr.postalCode).trim() : '',
   };
-}
-
-function isTransactionUnsupportedError(error) {
-  const msg = error?.message || '';
-  return (
-    error?.code === 20 ||
-    msg.includes('Transaction numbers are only allowed on a replica set') ||
-    msg.includes('transactions are not supported')
-  );
 }
 
 async function prepareValidatedOrderItems(cartItems, session = null) {
@@ -148,7 +140,7 @@ export async function createOrder(req, res, next) {
               sizes: { $elemMatch: { size: item.size, stock: { $gte: item.quantity } } },
             },
             { $inc: { 'sizes.$.stock': -item.quantity } },
-            { session, new: true }
+            { session, returnDocument: 'after' }
           );
 
           if (!updated) {
@@ -209,7 +201,7 @@ export async function createOrder(req, res, next) {
               sizes: { $elemMatch: { size: item.size, stock: { $gte: item.quantity } } },
             },
             { $inc: { 'sizes.$.stock': -item.quantity } },
-            { new: true }
+            { returnDocument: 'after' }
           );
 
           if (!updated) {
@@ -242,7 +234,10 @@ export async function createOrder(req, res, next) {
         cart.items = [];
         await cart.save();
       } catch (fallbackError) {
-        // Roll back any stock deductions if order creation failed
+        // Undo the order and any stock deductions if a later step failed
+        if (createdOrder) {
+          await Order.deleteOne({ _id: createdOrder._id });
+        }
         for (const item of decremented) {
           await Product.updateOne(
             { _id: item.product, 'sizes.size': item.size },
