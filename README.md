@@ -215,4 +215,5 @@ With `server/.env` configured and both servers running:
 - Set `CLIENT_URL` to your deployed frontend origin and `VITE_API_BASE_URL` to your deployed backend `/api` URL.
   `CLIENT_URL` must match the browser's address exactly: include `https://`, with no trailing slash.
 - On Vercel, set the project's Root Directory to `client/`. `client/vercel.json` serves `index.html` for page addresses such as `/shop`, so refreshing or opening them directly works.
+- `render.yaml` describes the backend for Render's free plan. In Render, choose **New > Blueprint**, pick this repository, and enter `MONGODB_URI` and `CLIENT_URL` when asked. The free plan sleeps after 15 idle minutes and takes about a minute to wake.
 - Build the frontend with `npm run build` in `client/` (`dist/`).
