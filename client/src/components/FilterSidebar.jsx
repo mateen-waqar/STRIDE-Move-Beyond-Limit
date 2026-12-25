@@ -2,9 +2,9 @@ import { ALL_SIZES, COLOR_FILTERS, MENS_CATEGORIES } from '../data/products.js';
 
 const PRICE_RANGES = [
   { id: 'all', label: 'All Prices' },
-  { id: 'under-20k', label: 'Under PKR 20,000' },
-  { id: '20k-26k', label: 'PKR 20,000 – 26,000' },
-  { id: 'above-26k', label: 'Above PKR 26,000' },
+  { id: 'under-4k', label: 'Under PKR 4,000' },
+  { id: '4k-6k', label: 'PKR 4,000 – 6,000' },
+  { id: 'above-6k', label: 'Above PKR 6,000' },
 ];
 
 export default function FilterSidebar({

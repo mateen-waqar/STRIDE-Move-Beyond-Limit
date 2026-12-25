@@ -24,7 +24,7 @@ const PENDING_MERGE_KEY = 'stride_cart_pending_merge';
 // Matches the server defaults; replaced as soon as the saved settings load
 const DEFAULT_STORE_SETTINGS = {
   shippingFee: 500,
-  freeShippingThreshold: 25000,
+  freeShippingThreshold: 10000,
   supportEmail: '',
   supportPhone: '',
 };
