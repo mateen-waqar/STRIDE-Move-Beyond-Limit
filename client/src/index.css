@@ -302,13 +302,13 @@
     grid-area: 1 / 1;
     white-space: nowrap;
     transition:
-      transform 800ms cubic-bezier(0.2, 0.8, 0.2, 1),
+      transform 500ms cubic-bezier(0.2, 0.8, 0.2, 1),
       visibility 0s;
   }
   .roll > [data-place="above"] {
     transform: translateY(-125%);
     visibility: hidden;
-    transition-delay: 0s, 800ms;
+    transition-delay: 0s, 500ms;
   }
   .roll > [data-place="below"] {
     transform: translateY(125%);
