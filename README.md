@@ -213,4 +213,7 @@ With `server/.env` configured and both servers running:
 
 - Set `NODE_ENV=production` on the backend host so `errorMiddleware.js` hides stack traces and internal 500 error details, and `setAuthCookie` enables `secure: true` + `sameSite: 'none'` for cross-origin HTTPS cookies.
 - Set `CLIENT_URL` to your deployed frontend origin and `VITE_API_BASE_URL` to your deployed backend `/api` URL.
+  `CLIENT_URL` must match the browser's address exactly: include `https://` and no path.
+- On Vercel, set the project's Root Directory to `client/`. `client/vercel.json` serves `index.html` for page addresses such as `/shop`, so refreshing or opening them directly works.
+- The live shop is `https://stridepk.vercel.app` and its API runs on Render at `https://stride-api-ys8m.onrender.com/api`. Change settings on that existing Render service; don't create a second one.
 - Build the frontend with `npm run build` in `client/` (`dist/`).
