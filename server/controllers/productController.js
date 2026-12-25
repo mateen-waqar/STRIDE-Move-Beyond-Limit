@@ -268,12 +268,7 @@ export async function getSellerProductById(req, res, next) {
     if (!ensureDatabaseConnected(res)) return;
 
     const product = await Product.findById(id).populate('category', 'name slug');
-    if (
-      !product ||
-      !product.category ||
-      product.category.status !== 'active' ||
-      !isAllowedCategorySlug(product.category.slug)
-    ) {
+    if (!product) {
       return res.status(404).json({ success: false, message: 'Product not found.' });
     }
 
@@ -474,12 +469,7 @@ export async function updateProductInventory(req, res, next) {
       { returnDocument: 'after', runValidators: true }
     ).populate('category', 'name slug');
 
-    if (
-      !product ||
-      !product.category ||
-      product.category.status !== 'active' ||
-      !isAllowedCategorySlug(product.category.slug)
-    ) {
+    if (!product) {
       return res.status(404).json({ success: false, message: 'Product not found.' });
     }
 
