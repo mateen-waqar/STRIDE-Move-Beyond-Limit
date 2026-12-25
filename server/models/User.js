@@ -24,6 +24,11 @@ const userSchema = new mongoose.Schema(
       minlength: [6, 'Password must be at least 6 characters'],
       select: false,
     },
+    // Hash of the last SELLER_PASSWORD applied by utils/syncSeller.js. Never used for sign-in.
+    envPasswordHash: {
+      type: String,
+      select: false,
+    },
     role: {
       type: String,
       enum: ['customer', 'seller'],
@@ -40,6 +45,7 @@ const userSchema = new mongoose.Schema(
     toJSON: {
       transform(_doc, ret) {
         delete ret.password;
+        delete ret.envPasswordHash;
         delete ret.__v;
         return ret;
       },
