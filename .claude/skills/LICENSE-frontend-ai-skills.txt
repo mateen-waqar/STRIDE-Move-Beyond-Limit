@@ -1,4 +1,4 @@
-The skills in this folder numbered 01 to 70 are copied unmodified from
+The numbered skills in this folder are copied unmodified from
 https://github.com/JustineBijuPaul/frontend-ai-skills
 at commit f52d23c5b8f51caefccb97ea2bc88f6db7bc6120, under this license:
 
