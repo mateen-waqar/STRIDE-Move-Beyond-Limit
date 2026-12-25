@@ -21,10 +21,10 @@ const CART_KEY = 'stride_cart';
 const WISHLIST_KEY = 'stride_wishlist_items';
 const PENDING_MERGE_KEY = 'stride_cart_pending_merge';
 
-// Matches the server defaults; replaced as soon as the saved settings load
+// Used only until the saved store settings load
 const DEFAULT_STORE_SETTINGS = {
   shippingFee: 500,
-  freeShippingThreshold: 25000,
+  freeShippingThreshold: 10000,
   supportEmail: '',
   supportPhone: '',
 };
