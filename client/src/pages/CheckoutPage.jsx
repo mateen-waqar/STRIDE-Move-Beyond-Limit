@@ -37,6 +37,7 @@ export default function CheckoutPage() {
     cart,
     isCartReady,
     cartError,
+    setCartError,
     cartSubtotal,
     shippingFee,
     cartTotal,
@@ -57,6 +58,8 @@ export default function CheckoutPage() {
   const [province, setProvince] = useState('Punjab');
   const [postalCode, setPostalCode] = useState('');
 
+  // Sent with every try, so trying again after a lost reply returns the same order, not a second one
+  const [checkoutId] = useState(() => `${Date.now()}-${Math.random().toString(36).slice(2)}`);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
 
@@ -109,14 +112,21 @@ export default function CheckoutPage() {
           province: province.trim(),
           postalCode: postalCode.trim(),
         },
-        cartTotal
+        cartTotal,
+        checkoutId
       );
       await refreshCart();
+      setCartError('');
       navigate(`/order-success/${res.order._id}`, { replace: true });
     } catch (err) {
-      // The total changed since this page loaded, so show the new one before asking again
-      if (err.response?.status === 409) await Promise.all([refreshCart(), refreshStoreSettings()]);
-      setError(err.response?.data?.message || 'We could not place your order. Please try again.');
+      // Refused, perhaps for a new price or stock, so show the bag as it is now. Without an answer
+      // the order may exist and the bag be empty, so leave the page as it is for another try.
+      const refused = err.response?.status < 500;
+      if (refused) await Promise.all([refreshCart(), refreshStoreSettings()]);
+      setError(
+        err.response?.data?.message ||
+          'We did not hear back from the shop. Press Place order again. You will not get two orders.'
+      );
     } finally {
       setSubmitting(false);
     }

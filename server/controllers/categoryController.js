@@ -1,7 +1,7 @@
 import Category from '../models/Category.js';
 import Product from '../models/Product.js';
 import { ALLOWED_CATEGORY_SLUGS, isAllowedCategorySlug } from '../utils/allowedCategories.js';
-import { ensureDatabaseConnected, isValidObjectId } from '../utils/dbCheck.js';
+import { cleanText, ensureDatabaseConnected, isValidObjectId } from '../utils/dbCheck.js';
 import { escapeRegex } from '../utils/regex.js';
 import { slugify } from '../utils/slugify.js';
 
@@ -40,7 +40,10 @@ export async function getSellerCategories(_req, res, next) {
 
 export async function createCategory(req, res, next) {
   try {
-    const { name, description, status } = req.body;
+    const { status } = req.body;
+    const name = req.body.name === undefined ? undefined : cleanText(req.body.name);
+    const description =
+      req.body.description === undefined ? undefined : cleanText(req.body.description);
 
     if (!name?.trim() || name.trim().length < 2) {
       return res.status(400).json({
@@ -114,7 +117,10 @@ export async function updateCategory(req, res, next) {
       return res.status(400).json({ success: false, message: 'Invalid category ID.' });
     }
 
-    const { name, description, status } = req.body;
+    const { status } = req.body;
+    const name = req.body.name === undefined ? undefined : cleanText(req.body.name);
+    const description =
+      req.body.description === undefined ? undefined : cleanText(req.body.description);
     if (name !== undefined && (!name?.trim() || name.trim().length < 2)) {
       return res.status(400).json({
         success: false,

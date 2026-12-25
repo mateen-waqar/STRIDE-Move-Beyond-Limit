@@ -84,8 +84,14 @@ export default function ProductForm({
       setFormError('Description must be at least 10 characters.');
       return;
     }
-    if (price === '' || Number(price) < 0) {
-      setFormError('Please enter a valid non-negative price.');
+    if (!(Number(price) > 0)) {
+      setFormError('Enter a price above 0.');
+      return;
+    }
+    if (compareAtPrice !== '' && !(Number(compareAtPrice) > Number(price))) {
+      setFormError(
+        'The price when new must be higher than the price. Leave it empty if you are not sure.'
+      );
       return;
     }
     if (!(Number(condition) >= 1 && Number(condition) <= 10)) {
@@ -125,6 +131,8 @@ export default function ProductForm({
       colors: cleanColors,
       sizes: withPreviousStock(cleanSizes, savedSizes),
       openedSizes: savedSizes.map((s) => s.size),
+      // The product as it was opened, so a change saved in another tab is not undone
+      ...(initialData && { opened: initialData }),
       specifications: { upper, midsole, outsole, weight, drop },
     });
     if (latest) {
@@ -150,6 +158,7 @@ export default function ProductForm({
                 type="text"
                 required
                 value={name}
+                maxLength={120}
                 onChange={(e) => setName(e.target.value)}
                 placeholder="Nike Air Max 90"
                 className="field"
@@ -401,7 +410,7 @@ export default function ProductForm({
               <input
                 id="product-price"
                 type="number"
-                min="0"
+                min="1"
                 required
                 value={price}
                 onChange={(e) => setPrice(e.target.value)}
@@ -481,6 +490,7 @@ export default function ProductForm({
                 {categories.map((cat) => (
                   <option key={cat._id} value={cat._id}>
                     {cat.name}
+                    {cat.status === 'inactive' && ' (switched off)'}
                   </option>
                 ))}
               </select>

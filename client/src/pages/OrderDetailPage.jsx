@@ -32,6 +32,10 @@ export default function OrderDetailPage() {
       setOrder(res.order);
     } catch (err) {
       setError(err.response?.data?.message || 'We could not cancel this order. Please try again.');
+      // The seller may have moved the order on, so show where it is now
+      await fetchMyOrderByIdApi(id)
+        .then(setOrder)
+        .catch(() => {});
     } finally {
       setCancelling(false);
     }

@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
-import { Route, Routes, useLocation } from 'react-router-dom';
+import { matchPath, Route, Routes, useLocation } from 'react-router-dom';
+import { usePageTitle } from '../hooks/usePageTitle.js';
 import StorefrontLayout from '../layouts/StorefrontLayout.jsx';
 import SellerLayout from '../layouts/SellerLayout.jsx';
 import ProtectedRoute from '../components/ProtectedRoute.jsx';
@@ -38,10 +39,48 @@ function ScrollToTop() {
   return null;
 }
 
+// A page that needs a more exact title, such as the product page, sets its own once it has loaded
+const PAGE_TITLES = {
+  '/': '',
+  '/shop': 'All shoes',
+  '/new-arrivals': 'New in',
+  '/product/:id': 'Shoes',
+  '/wishlist': 'Wishlist',
+  '/cart': 'Your bag',
+  '/checkout': 'Checkout',
+  '/order-success/:id': 'Order placed',
+  '/orders': 'Your orders',
+  '/orders/:id': 'Your order',
+  '/login': 'Sign in',
+  '/register': 'Create an account',
+  '/account': 'Your account',
+  '/seller/login': 'Seller sign in',
+  '/seller': 'Seller dashboard',
+  '/seller/products': 'Products',
+  '/seller/products/new': 'Add a product',
+  '/seller/products/:id/edit': 'Edit product',
+  '/seller/categories': 'Categories',
+  '/seller/inventory': 'Inventory',
+  '/seller/orders': 'Orders',
+  '/seller/orders/:id': 'Order',
+  '/seller/customers': 'Customers',
+  '/seller/analytics': 'Analytics',
+  '/seller/settings': 'Store settings',
+};
+
+function PageTitle() {
+  const { pathname } = useLocation();
+  const path = Object.keys(PAGE_TITLES).find((pattern) => matchPath(pattern, pathname));
+  usePageTitle(path ? PAGE_TITLES[path] : 'Page not found');
+  return null;
+}
+
 export default function AppRoutes() {
+  const { pathname } = useLocation();
   return (
     <>
       <ScrollToTop />
+      <PageTitle key={pathname} />
       <Routes>
         <Route element={<StorefrontLayout />}>
           <Route path="/" element={<HomePage />} />

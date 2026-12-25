@@ -1,8 +1,9 @@
 import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth.js';
+import LoadFailed from './ui/LoadFailed.jsx';
 
 export default function ProtectedRoute({ children, allowedRoles, redirectTo = '/login' }) {
-  const { user, loading, isAuthenticated } = useAuth();
+  const { user, loading, unreachable, isAuthenticated } = useAuth();
   const location = useLocation();
 
   if (loading) {
@@ -12,6 +13,8 @@ export default function ProtectedRoute({ children, allowedRoles, redirectTo = '/
       </p>
     );
   }
+
+  if (!isAuthenticated && unreachable) return <LoadFailed />;
 
   if (!isAuthenticated) {
     return <Navigate to={redirectTo} state={{ from: location }} replace />;

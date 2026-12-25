@@ -8,8 +8,9 @@ import {
   STORE_TIMEZONE,
 } from '../utils/analyticsRange.js';
 import { ensureDatabaseConnected } from '../utils/dbCheck.js';
+import { UNPAID_STATUSES } from '../utils/orderWorkflow.js';
 
-const ORDER_STATUSES = ['pending', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled'];
+const ORDER_STATUSES = ['pending', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled', 'returned'];
 const TOP_PRODUCT_LIMIT = 5;
 
 function summarizeStatuses(rows) {
@@ -22,11 +23,10 @@ function summarizeStatuses(rows) {
 
   const totalOrders = statuses.reduce((sum, s) => sum + s.count, 0);
   const cancelledOrders = statuses.find((s) => s.status === 'cancelled').count;
-  const keptOrders = totalOrders - cancelledOrders;
-  // Revenue excludes cancelled orders, matching the dashboard
-  const revenue = statuses
-    .filter((s) => s.status !== 'cancelled')
-    .reduce((sum, s) => sum + s.value, 0);
+  // Revenue excludes cancelled and returned orders, matching the dashboard
+  const paying = statuses.filter((s) => !UNPAID_STATUSES.includes(s.status));
+  const keptOrders = paying.reduce((sum, s) => sum + s.count, 0);
+  const revenue = paying.reduce((sum, s) => sum + s.value, 0);
 
   return {
     statuses,
@@ -61,7 +61,7 @@ export async function getSellerAnalytics(req, res, next) {
 
     const range = buildAnalyticsRange(rangeKey);
     const createdAt = { $gte: range.start, $lte: range.end };
-    const keptOrders = { createdAt, orderStatus: { $ne: 'cancelled' } };
+    const keptOrders = { createdAt, orderStatus: { $nin: UNPAID_STATUSES } };
 
     const [statusRows, previousStatusRows, dailyRows, productRows] = await Promise.all([
       groupByStatus(createdAt),

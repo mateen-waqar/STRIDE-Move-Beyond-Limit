@@ -3,10 +3,10 @@ import { formatDate } from '../utils/formatters.js';
 
 const STEPS = ['pending', 'confirmed', 'processing', 'shipped', 'delivered'];
 
-function CancelledNote({ cancellation }) {
+function ClosedNote({ status, cancellation }) {
   return (
     <div className="rounded-chip bg-red-50 px-5 py-4 text-red-900">
-      <p className="text-lg font-semibold">This order was cancelled</p>
+      <p className="text-lg font-semibold">This order was {status}</p>
       {cancellation?.cancelledAt && <p>{formatDate(cancellation.cancelledAt, { time: true })}</p>}
       {cancellation?.reason && <p>Reason: {cancellation.reason}</p>}
     </div>
@@ -42,8 +42,8 @@ function Steps({ current }) {
 export default function OrderStatusTimeline({ currentStatus, statusHistory = [], cancellation }) {
   return (
     <section aria-label="Order progress">
-      {currentStatus === 'cancelled' ? (
-        <CancelledNote cancellation={cancellation} />
+      {['cancelled', 'returned'].includes(currentStatus) ? (
+        <ClosedNote status={currentStatus} cancellation={cancellation} />
       ) : (
         <Steps current={STEPS.indexOf(currentStatus)} />
       )}

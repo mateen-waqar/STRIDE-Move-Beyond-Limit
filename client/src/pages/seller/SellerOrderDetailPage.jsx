@@ -18,16 +18,19 @@ export default function SellerOrderDetailPage() {
   const [reason, setReason] = useState('');
   const [updating, setUpdating] = useState(false);
 
+  const showOrder = (res) => {
+    const transitions = res.allowedTransitions || [];
+    setOrder(res.order);
+    setAllowedTransitions(transitions);
+    setNextStatus(transitions[0] || '');
+  };
+  const loadOrder = () => fetchSellerOrderById(id).then(showOrder);
+
   useEffect(() => {
     let active = true;
     fetchSellerOrderById(id)
       .then((res) => {
-        if (!active) return;
-        setOrder(res.order);
-        const transitions = res.allowedTransitions || [];
-        setAllowedTransitions(transitions);
-        setNextStatus(transitions[0] || '');
-        setError('');
+        if (active) showOrder(res);
       })
       .catch((err) => {
         if (active) setError(err.response?.data?.message || 'Unable to load order.');
@@ -48,14 +51,12 @@ export default function SellerOrderDetailPage() {
     setUpdating(true);
     try {
       const res = await updateSellerOrderStatus(id, nextStatus, reason);
-      setOrder(res.order);
-      const transitions = res.allowedTransitions || [];
-      setAllowedTransitions(transitions);
-      setNextStatus(transitions[0] || '');
+      showOrder(res);
       setReason('');
       setSuccess(res.message || 'Order updated.');
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to update status.');
+      await loadOrder().catch(() => {});
     } finally {
       setUpdating(false);
     }
@@ -102,6 +103,16 @@ export default function SellerOrderDetailPage() {
         statusHistory={order.statusHistory}
         cancellation={order.cancellation}
       />
+
+      {order.cancellation?.notRestocked?.length > 0 && (
+        <Notice>
+          These pairs did not go back into stock, because the size or product was removed:{' '}
+          {order.cancellation.notRestocked
+            .map((item) => `${item.name}, ${item.size}, ${pluralize(item.quantity, 'pair')}`)
+            .join('; ')}
+          . To sell them again, add them to the product.
+        </Notice>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-3">
         {/* Items */}
@@ -160,7 +171,7 @@ export default function SellerOrderDetailPage() {
                 >
                   {allowedTransitions.map((st) => (
                     <option key={st} value={st}>
-                      {st}
+                      {st === 'returned' ? 'Returned (customer refused)' : st}
                     </option>
                   ))}
                 </select>
@@ -171,7 +182,7 @@ export default function SellerOrderDetailPage() {
                   aria-label="Note"
                   onChange={(e) => setReason(e.target.value)}
                   placeholder={
-                    nextStatus === 'cancelled'
+                    ['cancelled', 'returned'].includes(nextStatus)
                       ? 'Reason (optional)'
                       : 'Note for the customer (optional)'
                   }

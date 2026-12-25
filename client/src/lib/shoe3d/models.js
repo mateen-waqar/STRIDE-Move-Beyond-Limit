@@ -10,7 +10,7 @@ import {
 
 /*
  * Sample shoes, 3D scanned by Google (Google Scanned Objects, CC BY-SA 4.0). The credit in the
- * footer is part of that licence. To show your own pair, replace a .json and .jpg together.
+ * footer is part of that licence. To show your own pair, replace a .json and .webp together.
  */
 export const SHOES = ['sneaker', 'boot', 'runner'];
 
@@ -32,7 +32,7 @@ async function loadScan(name) {
       if (!response.ok) throw new Error(`Shoe model ${name} is missing`);
       return response.json();
     }),
-    new TextureLoader().loadAsync(`/models/${name}.jpg`),
+    new TextureLoader().loadAsync(`/models/${name}.webp`),
   ]);
 
   const geometry = new BufferGeometry();

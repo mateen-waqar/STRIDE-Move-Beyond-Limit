@@ -34,4 +34,9 @@ it('moves original products to thrift prices once and keeps seller edits', async
   await settings.save();
   assert.equal(await applyThriftCatalog(), 0);
   assert.equal((await getStoreSettings()).freeShippingThreshold, 25000);
+
+  // Nor if a pair goes back to its exact original price
+  await Product.updateOne({ _id: original._id }, { price: 17500 });
+  assert.equal(await applyThriftCatalog(), 0);
+  assert.equal((await Product.findById(original._id)).price, 17500);
 });

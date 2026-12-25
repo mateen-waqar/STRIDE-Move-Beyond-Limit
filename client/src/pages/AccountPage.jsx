@@ -1,6 +1,8 @@
+import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth.js';
 import { useStorefront } from '../hooks/useStorefront.js';
+import Notice from '../components/ui/Notice.jsx';
 import PageHeader from '../components/ui/PageHeader.jsx';
 import { formatDate, pluralize } from '../utils/formatters.js';
 
@@ -8,10 +10,16 @@ export default function AccountPage() {
   const { user, logout } = useAuth();
   const { cartCount, wishlist } = useStorefront();
   const navigate = useNavigate();
+  const [error, setError] = useState('');
 
   const handleLogout = async () => {
-    await logout();
-    navigate('/login', { replace: true });
+    setError('');
+    try {
+      await logout();
+      navigate('/login', { replace: true });
+    } catch {
+      setError('We could not sign you out. Check your connection and try again.');
+    }
   };
 
   const links = [
@@ -27,6 +35,8 @@ export default function AccountPage() {
           Sign out
         </button>
       </PageHeader>
+
+      {error && <Notice className="mt-6">{error}</Notice>}
 
       <div className="mt-8 grid items-start gap-10 lg:grid-cols-[minmax(0,1.6fr)_minmax(20rem,1fr)] lg:gap-16">
         <ul className="grid gap-4 sm:grid-cols-3">

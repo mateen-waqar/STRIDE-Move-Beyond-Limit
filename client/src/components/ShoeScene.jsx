@@ -1,7 +1,8 @@
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 
 /**
- * A 3D shoe scene. The picture in `still` shows on devices that cannot draw 3D.
+ * A 3D shoe scene. The picture in `still` shows until the scene is ready, and stays on devices
+ * that cannot draw 3D.
  * `size` is the number behind the hero shoe.
  * `sceneRef` receives the running scene, or null, so a page can steer it.
  */
@@ -57,9 +58,14 @@ export default function ShoeScene({ kind, still, only, size, onChange, sceneRef,
 
   return (
     <div className={className}>
-      {status === 'failed' && (
-        <img src={still} alt="" className="absolute inset-0 h-full w-full object-contain" />
-      )}
+      {/* The hero picture has room for the headline on its left, which narrow screens crop off */}
+      <img
+        src={still}
+        alt=""
+        className={`absolute inset-0 h-full w-full transition-opacity duration-300 ${
+          kind === 'hero' ? 'object-cover object-right' : 'object-contain'
+        } ${status === 'running' ? 'opacity-0' : ''}`}
+      />
       <canvas ref={canvasRef} className="absolute inset-0 block h-full w-full" />
     </div>
   );

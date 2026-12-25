@@ -97,6 +97,8 @@ export default function SellerAnalyticsPage() {
         }`,
       },
     ];
+    // All figures share one size, small enough for the longest to fit its card
+    const longestValue = Math.max(...cards.map((card) => String(card.value).length));
 
     return (
       <div
@@ -105,9 +107,14 @@ export default function SellerAnalyticsPage() {
       >
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {cards.map((card) => (
-            <div key={card.label} className="panel p-6">
+            <div key={card.label} className="panel @container p-6">
               <p className="font-semibold">{card.label}</p>
-              <p className="figure mt-2.5 text-[2.75rem] whitespace-nowrap">{card.value}</p>
+              <p
+                className="figure mt-2.5 whitespace-nowrap"
+                style={{ fontSize: `min(2.75rem, ${220 / longestValue}cqi)` }}
+              >
+                {card.value}
+              </p>
               <p className="mt-2 text-body">{card.sub}</p>
             </div>
           ))}
@@ -128,7 +135,7 @@ export default function SellerAnalyticsPage() {
                 </div>
                 {topProducts.length === 0 ? (
                   <p className="px-6 py-12 text-center text-[15px] text-body">
-                    Every order in this period was cancelled.
+                    Every order in this period was cancelled or returned.
                   </p>
                 ) : (
                   <div className="divide-y divide-line">
@@ -220,7 +227,7 @@ export default function SellerAnalyticsPage() {
             </div>
 
             <p className="text-[15px] text-body">
-              Revenue counts every order that was not cancelled, on the day it was placed, and
+              Revenue counts every order that was not cancelled or returned, on the day it was placed, and
               includes shipping. Product and category sales leave shipping out.
             </p>
           </>

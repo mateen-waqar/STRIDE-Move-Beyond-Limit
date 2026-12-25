@@ -9,8 +9,20 @@ export default function HeroVideo({ src, poster }) {
   const [playing, setPlaying] = useState(false);
 
   useEffect(() => {
-    // Browsers may refuse autoplay (e.g. low-power mode); the poster stays up then.
-    if (!prefersReducedMotion()) videoRef.current?.play().catch(() => {});
+    // The video is a large download, so it waits until it is nearly on screen, and on data saver
+    // until someone presses play. Until then the poster shows.
+    if (prefersReducedMotion() || navigator.connection?.saveData) return undefined;
+    const nearby = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting) return;
+        nearby.disconnect();
+        // Browsers may refuse autoplay (e.g. low-power mode); the poster stays up then
+        entry.target.play().catch(() => {});
+      },
+      { rootMargin: '200px' }
+    );
+    nearby.observe(videoRef.current);
+    return () => nearby.disconnect();
   }, []);
 
   const togglePlayback = () => {
@@ -28,7 +40,7 @@ export default function HeroVideo({ src, poster }) {
         muted
         loop
         playsInline
-        preload="metadata"
+        preload="none"
         aria-hidden="true"
         tabIndex={-1}
         onPlay={() => setPlaying(true)}

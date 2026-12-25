@@ -1,13 +1,75 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "trailingSlash": false,
   "rewrites": [
     { "source": "/api/:path*", "destination": "https://stride-api-ys8m.onrender.com/api/:path*" },
-    { "source": "/(.*)", "destination": "/index.html" }
+    { "source": "/sitemap.xml", "destination": "https://stride-api-ys8m.onrender.com/api/share/sitemap.xml" },
+    {
+      "source": "/product/:id",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(WhatsApp|facebookexternalhit|Facebot|Twitterbot|TelegramBot|LinkedInBot|Slackbot|Discordbot|Pinterest).*"
+        }
+      ],
+      "destination": "https://stride-api-ys8m.onrender.com/api/share/product/:id"
+    },
+    { "source": "/shop", "destination": "/index.html" },
+    { "source": "/new-arrivals", "destination": "/index.html" },
+    { "source": "/product/:id", "destination": "/index.html" },
+    { "source": "/wishlist", "destination": "/index.html" },
+    { "source": "/cart", "destination": "/index.html" },
+    { "source": "/checkout", "destination": "/index.html" },
+    { "source": "/order-success/:id", "destination": "/index.html" },
+    { "source": "/orders", "destination": "/index.html" },
+    { "source": "/orders/:id", "destination": "/index.html" },
+    { "source": "/login", "destination": "/index.html" },
+    { "source": "/register", "destination": "/index.html" },
+    { "source": "/account", "destination": "/index.html" },
+    { "source": "/seller", "destination": "/index.html" },
+    { "source": "/seller/login", "destination": "/index.html" },
+    { "source": "/seller/products", "destination": "/index.html" },
+    { "source": "/seller/products/new", "destination": "/index.html" },
+    { "source": "/seller/products/:id/edit", "destination": "/index.html" },
+    { "source": "/seller/categories", "destination": "/index.html" },
+    { "source": "/seller/inventory", "destination": "/index.html" },
+    { "source": "/seller/orders", "destination": "/index.html" },
+    { "source": "/seller/orders/:id", "destination": "/index.html" },
+    { "source": "/seller/customers", "destination": "/index.html" },
+    { "source": "/seller/analytics", "destination": "/index.html" },
+    { "source": "/seller/settings", "destination": "/index.html" }
   ],
   "headers": [
     {
       "source": "/api/:path*",
-      "headers": [{ "key": "x-vercel-enable-rewrite-caching", "value": "0" }]
+      "headers": [
+        {
+          "key": "x-vercel-enable-rewrite-caching",
+          "value": "0"
+        }
+      ]
+    },
+    {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "X-Frame-Options",
+          "value": "DENY"
+        },
+        {
+          "key": "Content-Security-Policy",
+          "value": "frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'"
+        },
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "strict-origin-when-cross-origin"
+        }
+      ]
     }
   ]
 }
