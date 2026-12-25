@@ -1,8 +1,7 @@
-import dotenv from 'dotenv';
+// Must stay first: app.js reads process.env while it is being imported.
+import 'dotenv/config';
 import app from './app.js';
 import { connectDB } from './config/db.js';
-
-dotenv.config();
 
 const PORT = Number(process.env.PORT) || 5000;
 
