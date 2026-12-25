@@ -149,6 +149,26 @@ for (const replicaSet of [true, false]) {
         assert.equal(res.body.order.total, 10500);
       });
 
+      it('asks again instead of charging a total the customer did not see', async () => {
+        const customer = await newCustomer();
+        const product = await createProduct({ price: 4000 });
+        await addToBag(customer, product);
+        await Product.updateOne({ _id: product._id }, { price: 9000 });
+        const order = (expectedTotal) =>
+          customer.post('/orders', { shippingAddress: SHIPPING_ADDRESS, expectedTotal });
+
+        const refused = await order(4500);
+        expectStatus(refused, 409);
+        assert.match(refused.body.message, /now PKR 9,500, not PKR 4,500/);
+        assert.equal(await stockOf(product), 5);
+        assert.equal((await customer.get('/cart')).body.cart.itemCount, 1);
+
+        const placed = await order(9500);
+        expectStatus(placed, 201);
+        assert.equal(placed.body.order.total, 9500);
+        expectStatus(await order('9500'), 400);
+      });
+
       it('rejects an empty bag, a missing address, and visitors or sellers', async () => {
         const customer = await newCustomer();
         expectStatus(await checkout(customer), 400);

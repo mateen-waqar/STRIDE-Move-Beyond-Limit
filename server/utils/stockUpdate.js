@@ -8,11 +8,21 @@ function stockError(statusCode, message) {
   return error;
 }
 
+function editConflict(whatHappened) {
+  return stockError(
+    409,
+    `${whatHappened} while you were editing. ` +
+      'The pairs now show the latest numbers. Check them and save again.'
+  );
+}
+
+const sizeKey = (size) => size.toLowerCase();
+
 /** Returns the first size listed more than once, or null. Sales only ever use the first entry. */
 export function findDuplicateSize(sizes) {
   const seen = new Set();
   for (const { size } of sizes) {
-    const key = size.toLowerCase();
+    const key = sizeKey(size);
     if (seen.has(key)) return size;
     seen.add(key);
   }
@@ -28,29 +38,50 @@ export function parsePreviousStock(value) {
  * Combines the sizes from a seller's form with the stock saved right now.
  * A size the seller left alone keeps its current stock, so a sale made while the form was
  * open is not undone. A size the seller did change is refused if its stock moved meanwhile.
+ *
+ * A saved size missing from the form is removed, except when `keepUnlisted` is set (the
+ * inventory page cannot remove sizes) or when it is not in `openedSizes`, the sizes the form was
+ * opened with. That size was added somewhere else, and the seller never saw it.
  */
-function mergeSizes(submitted, current) {
-  const stockNow = new Map(current.map((s) => [s.size, s.stock]));
-  return submitted.map(({ size, stock, previousStock }) => {
-    const now = stockNow.get(size);
-    if (previousStock === undefined || now === undefined || now === previousStock) {
-      return { size, stock };
+function mergeSizes(submitted, current, { keepUnlisted = false, openedSizes = null }) {
+  const savedNow = new Map(current.map((s) => [sizeKey(s.size), s]));
+  const opened = openedSizes && new Set(openedSizes.map(sizeKey));
+  const merged = [];
+
+  for (const { size, stock, previousStock } of submitted) {
+    const now = savedNow.get(sizeKey(size))?.stock;
+    if (now === undefined) {
+      // A size the form was opened with is gone, so it was removed somewhere else
+      if (previousStock === undefined) merged.push({ size, stock });
+      else if (stock !== previousStock) throw editConflict(`${size} was removed`);
+    } else if (previousStock === undefined) {
+      if (opened && !opened.has(sizeKey(size))) throw editConflict(`${size} was added`);
+      merged.push({ size, stock });
+    } else if (now === previousStock) {
+      merged.push({ size, stock });
+    } else if (stock === previousStock) {
+      merged.push({ size, stock: now });
+    } else {
+      throw editConflict(`Stock for ${size} changed from ${previousStock} to ${now}`);
     }
-    if (stock === previousStock) return { size, stock: now };
-    throw stockError(
-      409,
-      `Stock for ${size} changed from ${previousStock} to ${now} while you were editing. ` +
-        'The pairs now show the latest numbers. Check them and save again.'
-    );
-  });
+  }
+
+  const listed = new Set(submitted.map((s) => sizeKey(s.size)));
+  for (const { size, stock } of current) {
+    const addedElsewhere = opened && !opened.has(sizeKey(size));
+    if (!listed.has(sizeKey(size)) && (keepUnlisted || addedElsewhere)) merged.push({ size, stock });
+  }
+
+  if (merged.length === 0) throw editConflict('These sizes were removed');
+  return merged;
 }
 
 /**
- * Applies `changes` and the submitted sizes to a product in one step. If a sale lands between
- * reading and writing the stock, nothing is written and the merge runs again on the new stock.
+ * Applies `changes` and the submitted sizes to a product in one step. If a sale or a new size
+ * lands between reading and writing the stock, nothing is written and the merge runs again on the new stock.
  * Returns the updated product, or null when it does not exist.
  */
-export async function updateProductWithStock(id, sizes, changes = {}) {
+export async function updateProductWithStock(id, sizes, changes = {}, mergeOptions = {}) {
   for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
     const current = await Product.findById(id, 'sizes').lean();
     if (!current) return null;
@@ -58,9 +89,12 @@ export async function updateProductWithStock(id, sizes, changes = {}) {
     const updated = await Product.findOneAndUpdate(
       {
         _id: id,
-        $and: current.sizes.map(({ size, stock }) => ({ sizes: { $elemMatch: { size, stock } } })),
+        $and: [
+          { sizes: { $size: current.sizes.length } },
+          ...current.sizes.map(({ size, stock }) => ({ sizes: { $elemMatch: { size, stock } } })),
+        ],
       },
-      { $set: { ...changes, sizes: mergeSizes(sizes, current.sizes) } },
+      { $set: { ...changes, sizes: mergeSizes(sizes, current.sizes, mergeOptions) } },
       { returnDocument: 'after', runValidators: true }
     ).populate('category', 'name slug');
     if (updated) return updated;
