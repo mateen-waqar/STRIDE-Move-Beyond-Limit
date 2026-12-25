@@ -18,7 +18,16 @@ const PROVINCES = [
 
 export default function CheckoutPage() {
   const { user } = useAuth();
-  const { cart, cartSubtotal, shippingFee, cartTotal, refreshCart, refreshStoreSettings } =
+  const {
+    cart,
+    isCartReady,
+    cartError,
+    cartSubtotal,
+    shippingFee,
+    cartTotal,
+    refreshCart,
+    refreshStoreSettings,
+  } = useStorefront();
     useStorefront();
   const navigate = useNavigate();
 
@@ -36,6 +45,16 @@ export default function CheckoutPage() {
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+
+  if (!isCartReady) {
+    return (
+      <div className="flex min-h-[60vh] items-center justify-center bg-white px-4">
+        <p className="text-center text-xs font-medium text-neutral-500">
+          {cartError || 'Loading your bag...'}
+        </p>
+      </div>
+    );
+  }
 
   if (cart.length === 0) {
     return (
@@ -100,10 +119,10 @@ export default function CheckoutPage() {
           </h1>
         </div>
 
-        {error && (
+        {(error || cartError) && (
           <div className="mt-6 flex items-center gap-2 border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">
             <AlertCircle className="h-4 w-4 shrink-0" />
-            <span>{error}</span>
+            <span>{error || cartError}</span>
           </div>
         )}
 
