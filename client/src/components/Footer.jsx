@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { useStorefront } from '../hooks/useStorefront.js';
+import Logo from './Logo.jsx';
 
 const CURRENT_YEAR = new Date().getFullYear();
 
@@ -12,7 +13,7 @@ export default function Footer() {
       <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
         <div className="grid gap-10 md:grid-cols-4">
           <div className="space-y-4 md:col-span-1">
-            <p className="text-base font-bold tracking-[0.28em] text-white uppercase">STRIDE</p>
+            <Logo className="h-16" />
             <p className="text-xs leading-relaxed text-neutral-400">
               Move Beyond Limits. Exclusively engineered men&rsquo;s footwear across Sneakers,
               Boots, and Joggers.

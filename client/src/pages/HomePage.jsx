@@ -4,6 +4,7 @@ import { AlertCircle, ArrowRight, Check, RefreshCw } from 'lucide-react';
 import { COLLECTIONS, HERO_MEDIA } from '../data/products.js';
 import { fetchPublicProducts } from '../services/productService.js';
 import { subscribeToNewsletter } from '../services/storeService.js';
+import HeroVideo from '../components/HeroVideo.jsx';
 import ProductCard from '../components/ProductCard.jsx';
 import QuickViewModal from '../components/QuickViewModal.jsx';
 
@@ -72,12 +73,7 @@ export default function HomePage() {
     <div className="bg-white">
       {/* Hero Section */}
       <section className="relative overflow-hidden bg-neutral-950 text-white">
-        <img
-          src={HERO_MEDIA.heroImage}
-          alt="STRIDE men's footwear"
-          className="absolute inset-0 h-full w-full object-cover opacity-55"
-        />
-        <div className="absolute inset-0 bg-gradient-to-t from-neutral-950 via-neutral-950/40 to-neutral-950/30" />
+        <HeroVideo src={HERO_MEDIA.heroVideo} poster={HERO_MEDIA.heroPoster} />
 
         <div className="relative mx-auto flex min-h-[78vh] max-w-7xl flex-col justify-end px-4 py-16 sm:px-6 sm:py-24 lg:px-8">
           <p className="text-xs font-semibold tracking-[0.28em] text-neutral-300 uppercase">
