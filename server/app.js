@@ -11,6 +11,7 @@ import wishlistRoutes from './routes/wishlistRoutes.js';
 import orderRoutes from './routes/orderRoutes.js';
 import settingsRoutes from './routes/settingsRoutes.js';
 import newsletterRoutes from './routes/newsletterRoutes.js';
+import { blockCrossSiteWrites } from './middleware/crossSiteMiddleware.js';
 import { notFound, errorHandler } from './middleware/errorMiddleware.js';
 
 const app = express();
@@ -24,8 +25,13 @@ app.use(
     credentials: true,
   })
 );
+app.use(blockCrossSiteWrites(allowedOrigin));
+// JSON only: another website can submit a form here, but a browser won't let it send JSON
 app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+app.use((req, _res, next) => {
+  req.body ??= {};
+  next();
+});
 app.use(cookieParser());
 
 app.get('/', (req, res) => {

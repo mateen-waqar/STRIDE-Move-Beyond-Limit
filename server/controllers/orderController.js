@@ -18,6 +18,19 @@ function generateOrderNumber() {
   return `STR-${datePart}-${randPart}`;
 }
 
+const formatPrice = (amount) => `PKR ${amount.toLocaleString('en-US')}`;
+
+/** Stops an order whose total is not the one the customer was looking at. */
+function assertExpectedTotal(expectedTotal, total) {
+  if (expectedTotal === undefined || expectedTotal === total) return;
+  const err = new Error(
+    `Your total is now ${formatPrice(total)}, not ${formatPrice(expectedTotal)}. A price, the ` +
+      'delivery fee or your bag has changed. Check your order, then place it again.'
+  );
+  err.statusCode = 409;
+  throw err;
+}
+
 function validateShippingAddress(addr) {
   if (!addr || typeof addr !== 'object') {
     return 'Shipping address is required.';
@@ -105,13 +118,19 @@ async function prepareValidatedOrderItems(cartItems, session = null) {
 
 /**
  * POST /api/orders
- * Creates a Cash on Delivery (COD) order using server-calculated totals.
+ * Creates a Cash on Delivery (COD) order using server-calculated totals. The browser sends the
+ * total it showed as `expectedTotal`, only so a changed total is confirmed before it is charged.
  */
 export async function createOrder(req, res, next) {
   try {
     const addressError = validateShippingAddress(req.body.shippingAddress);
     if (addressError) {
       return res.status(400).json({ success: false, message: addressError });
+    }
+
+    const { expectedTotal } = req.body;
+    if (expectedTotal !== undefined && !Number.isFinite(expectedTotal)) {
+      return res.status(400).json({ success: false, message: 'The order total is not valid.' });
     }
 
     if (!ensureDatabaseConnected(res)) return;
@@ -157,6 +176,7 @@ export async function createOrder(req, res, next) {
         const subtotal = snapshots.reduce((sum, i) => sum + i.lineTotal, 0);
         const shippingFee = calculateShippingFee(subtotal, storeSettings);
         const total = subtotal + shippingFee;
+        assertExpectedTotal(expectedTotal, total);
 
         const [order] = await Order.create(
           [
@@ -219,6 +239,7 @@ export async function createOrder(req, res, next) {
         const subtotal = snapshots.reduce((sum, i) => sum + i.lineTotal, 0);
         const shippingFee = calculateShippingFee(subtotal, storeSettings);
         const total = subtotal + shippingFee;
+        assertExpectedTotal(expectedTotal, total);
 
         createdOrder = await Order.create({
           orderNumber: generateOrderNumber(),

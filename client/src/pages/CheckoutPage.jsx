@@ -99,18 +99,23 @@ export default function CheckoutPage() {
 
     setSubmitting(true);
     try {
-      const res = await createOrderApi({
-        fullName: fullName.trim(),
-        email: email.trim(),
-        phone: phone.trim(),
-        address: address.trim(),
-        city: city.trim(),
-        province: province.trim(),
-        postalCode: postalCode.trim(),
-      });
+      const res = await createOrderApi(
+        {
+          fullName: fullName.trim(),
+          email: email.trim(),
+          phone: phone.trim(),
+          address: address.trim(),
+          city: city.trim(),
+          province: province.trim(),
+          postalCode: postalCode.trim(),
+        },
+        cartTotal
+      );
       await refreshCart();
       navigate(`/order-success/${res.order._id}`, { replace: true });
     } catch (err) {
+      // The total changed since this page loaded, so show the new one before asking again
+      if (err.response?.status === 409) await Promise.all([refreshCart(), refreshStoreSettings()]);
       setError(err.response?.data?.message || 'We could not place your order. Please try again.');
     } finally {
       setSubmitting(false);
