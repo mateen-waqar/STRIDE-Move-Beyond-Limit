@@ -10,6 +10,11 @@ export async function addCartItemApi(payload) {
   return response.data.cart;
 }
 
+export async function mergeGuestCartApi(items, mergeId) {
+  const response = await api.post('/cart/merge', { items, mergeId });
+  return response.data;
+}
+
 export async function updateCartItemApi(itemId, quantity) {
   const response = await api.patch(`/cart/items/${itemId}`, { quantity });
   return response.data.cart;
