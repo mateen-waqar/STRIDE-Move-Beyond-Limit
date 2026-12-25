@@ -16,6 +16,7 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth.js';
+import Logo from '../components/Logo.jsx';
 
 const SIDEBAR_LINKS = [
   { label: 'Overview', to: '/seller', icon: LayoutDashboard, end: true },
@@ -71,8 +72,8 @@ export default function SellerLayout() {
       <aside className="hidden w-64 shrink-0 flex-col justify-between border-r border-neutral-800 bg-neutral-950 p-6 text-neutral-100 lg:flex">
         <div className="space-y-8">
           <div className="border-b border-neutral-800 pb-5">
-            <p className="text-sm font-bold tracking-[0.26em] text-white uppercase">STRIDE</p>
-            <p className="mt-1 text-[11px] tracking-[0.14em] text-neutral-400 uppercase">
+            <Logo className="h-14" />
+            <p className="mt-3 text-[11px] tracking-[0.14em] text-neutral-400 uppercase">
               Seller Console
             </p>
           </div>
@@ -108,9 +109,7 @@ export default function SellerLayout() {
           <div className="flex w-64 flex-col justify-between bg-neutral-950 p-6 text-neutral-100">
             <div className="space-y-6">
               <div className="flex items-center justify-between border-b border-neutral-800 pb-4">
-                <span className="text-sm font-bold tracking-[0.24em] text-white uppercase">
-                  STRIDE
-                </span>
+                <Logo />
                 <button
                   type="button"
                   onClick={() => setMobileOpen(false)}

@@ -1,6 +1,7 @@
 export const HERO_MEDIA = {
-  heroImage:
-    'https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&w=1600&q=85',
+  // Replace these two files in client/public/videos to change the hero video.
+  heroVideo: '/videos/hero.mp4',
+  heroPoster: '/videos/hero-poster.jpg',
   promoImage:
     'https://images.unsplash.com/photo-1535709718101-fc0f03ce7ffa?auto=format&fit=crop&w=1400&q=85',
   storyImage:
