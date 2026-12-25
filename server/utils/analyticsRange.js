@@ -15,6 +15,12 @@ export const DEFAULT_ANALYTICS_RANGE = '30d';
 
 const toDayKey = (localMs) => new Date(localMs).toISOString().slice(0, 10);
 
+/** The moment a YYYY-MM-DD day (plus `addDays`) begins in Pakistan, or null if it is not a date. */
+export function startOfStoreDay(dayKey, addDays = 0) {
+  const dayMs = Date.parse(`${dayKey}T00:00:00Z`);
+  return Number.isNaN(dayMs) ? null : new Date(dayMs + addDays * DAY_MS - STORE_OFFSET_MS);
+}
+
 /**
  * Builds the reporting window, the equally long window before it (cut off at the
  * same point in time, so a part-finished day compares fairly), and empty buckets.

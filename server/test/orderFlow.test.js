@@ -179,13 +179,14 @@ for (const replicaSet of [true, false]) {
       it('puts stock back when a later item runs out during checkout', async () => {
         const customer = await newCustomer();
         const first = await createProduct({ stock: 5 });
-        const product = await createProduct({ stock: 1 });
+        const product = await createProduct({ stock: 2 });
         await addToBag(customer, first);
         // Two colours of one size share stock, so each line passes the first check on its own.
         for (const color of ['Black', 'White']) {
           const line = { productId: product._id, size: 'UK 8', color };
           expectStatus(await customer.post('/cart/items', line), 200);
         }
+        await Product.updateOne({ _id: product._id }, { $set: { 'sizes.0.stock': 1 } });
 
         expectStatus(await checkout(customer), 400);
         assert.equal(await stockOf(first), 5);
