@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Search } from 'lucide-react';
 import {
@@ -22,7 +22,11 @@ export default function SellerProductsPage() {
   const [sort, setSort] = useState('newest');
   const [deletingId, setDeletingId] = useState('');
 
+  // A slow answer to an earlier search must not replace the results of the latest one
+  const latestRequest = useRef(0);
   const loadData = useCallback(async () => {
+    latestRequest.current += 1;
+    const request = latestRequest.current;
     setLoading(true);
     setError('');
     try {
@@ -30,14 +34,16 @@ export default function SellerProductsPage() {
         fetchSellerProducts({ search, category, status, sort }),
         fetchSellerCategories(),
       ]);
+      if (request !== latestRequest.current) return;
       setProducts(prods);
       setCategories(
         cats.filter((c) => ['sneakers', 'boots', 'joggers'].includes(c.slug?.toLowerCase()))
       );
     } catch (err) {
+      if (request !== latestRequest.current) return;
       setError(err.response?.data?.message || 'Unable to load products.');
     } finally {
-      setLoading(false);
+      if (request === latestRequest.current) setLoading(false);
     }
   }, [search, category, status, sort]);
 

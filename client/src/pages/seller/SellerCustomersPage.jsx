@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Search } from 'lucide-react';
 import { fetchSellerCustomers } from '../../services/sellerService.js';
 import { formatPKR } from '../../utils/formatters.js';
@@ -12,17 +12,23 @@ export default function SellerCustomersPage() {
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
 
+  // A slow answer to an earlier search must not replace the results of the latest one
+  const latestRequest = useRef(0);
   const loadCustomers = useCallback(async () => {
+    latestRequest.current += 1;
+    const request = latestRequest.current;
     setLoading(true);
     setError('');
     try {
       const res = await fetchSellerCustomers({ search, page, limit: 10 });
+      if (request !== latestRequest.current) return;
       setCustomers(res.customers || []);
       setPagination(res.pagination || { page: 1, totalPages: 1, totalCount: 0 });
     } catch (err) {
+      if (request !== latestRequest.current) return;
       setError(err.response?.data?.message || 'Unable to load customers.');
     } finally {
-      setLoading(false);
+      if (request === latestRequest.current) setLoading(false);
     }
   }, [search, page]);
 

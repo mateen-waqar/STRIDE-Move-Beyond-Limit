@@ -38,6 +38,7 @@ function CartItem({ item, onQuantity, onRemove }) {
         <div className="mt-auto flex items-center justify-between gap-4 pt-4">
           <QuantityStepper
             value={item.quantity}
+            max={item.availableStock}
             onChange={onQuantity}
             label={`quantity of ${item.name}`}
           />

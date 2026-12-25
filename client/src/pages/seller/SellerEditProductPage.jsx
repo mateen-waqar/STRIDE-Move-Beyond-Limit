@@ -18,6 +18,7 @@ export default function SellerEditProductPage() {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+  const [saveError, setSaveError] = useState('');
   const [success, setSuccess] = useState('');
 
   useEffect(() => {
@@ -38,15 +39,17 @@ export default function SellerEditProductPage() {
 
   const handleSubmit = async (payload) => {
     setSubmitting(true);
-    setError('');
+    setSaveError('');
     setSuccess('');
     try {
       const res = await updateProduct(id, payload);
       setProduct(res.product);
       setSuccess('Product saved.');
       setTimeout(() => navigate('/seller/products'), 800);
+      return res.product;
     } catch (err) {
-      setError(err.response?.data?.message || 'Failed to update product.');
+      setSaveError(err.response?.data?.message || 'Failed to update product.');
+      return err.response?.data?.product;
     } finally {
       setSubmitting(false);
     }
@@ -74,6 +77,7 @@ export default function SellerEditProductPage() {
           categories={categories}
           onSubmit={handleSubmit}
           submitting={submitting}
+          error={saveError}
           submitLabel="Save changes"
         />
       ) : null}

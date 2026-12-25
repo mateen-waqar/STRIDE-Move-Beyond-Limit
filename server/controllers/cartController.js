@@ -6,6 +6,13 @@ import { getStoreSettings } from '../utils/storeSettings.js';
 
 const MAX_GUEST_ITEMS = 100;
 
+/** Pairs of one size already in the bag. Stock is per size, so every color counts toward it. */
+function pairsInBag(cart, productId, size) {
+  return cart.items
+    .filter((item) => item.product.toString() === productId.toString() && item.size === size)
+    .reduce((sum, item) => sum + item.quantity, 0);
+}
+
 async function formatCartPayload(cartDoc) {
   const validItems = (cartDoc?.items || []).filter(
     (item) => item.product && item.product.status === 'active'
@@ -132,7 +139,7 @@ export async function addCartItem(req, res, next) {
     );
 
     const desiredTotalQty = (existingItem ? existingItem.quantity : 0) + qty;
-    if (desiredTotalQty > sizeEntry.stock) {
+    if (pairsInBag(cart, product._id, cleanSize) + qty > sizeEntry.stock) {
       return res.status(400).json({
         success: false,
         message: `Only ${sizeEntry.stock} pair(s) available for ${product.name} (${cleanSize}).`,
@@ -213,13 +220,14 @@ export async function mergeGuestCart(req, res, next) {
         }
 
         const color = String(guestItem.color || product.colors?.[0]?.name || 'Default').trim();
-        const sameSize = cart.items.filter(
-          (item) => item.product.toString() === product._id.toString() && item.size === size
+        const existingItem = cart.items.find(
+          (item) =>
+            item.product.toString() === product._id.toString() &&
+            item.size === size &&
+            item.color === color
         );
-        const existingItem = sameSize.find((item) => item.color === color);
 
-        // Stock is tracked per size, so every color of this size shares the same limit
-        const inBag = sameSize.reduce((sum, item) => sum + item.quantity, 0);
+        const inBag = pairsInBag(cart, product._id, size);
         const addable = Math.min(qty, Math.max(0, sizeEntry.stock - inBag));
         if (addable < qty) {
           notices.add(`Only ${sizeEntry.stock} pair(s) available for ${product.name} (${size}).`);
@@ -297,7 +305,9 @@ export async function updateCartItem(req, res, next) {
     }
 
     const sizeEntry = product.sizes.find((s) => s.size === item.size);
-    if (!sizeEntry || qty > sizeEntry.stock) {
+    const totalForSize = pairsInBag(cart, item.product, item.size) - item.quantity + qty;
+    // Lowering a quantity is always allowed, even while the bag still holds more than is left
+    if (qty > item.quantity && (!sizeEntry || totalForSize > sizeEntry.stock)) {
       return res.status(400).json({
         success: false,
         message: `Only ${sizeEntry ? sizeEntry.stock : 0} pair(s) available in ${item.size}.`,
