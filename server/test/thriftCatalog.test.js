@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { after, before, it } from 'node:test';
 import Product from '../models/Product.js';
+import { addThriftPairs } from '../utils/addThriftPairs.js';
 import { applyThriftCatalog } from '../utils/applyThriftCatalog.js';
 import { getStoreSettings } from '../utils/storeSettings.js';
 import { createProduct, startTestStore, stockOf } from './helpers.js';
@@ -34,4 +35,19 @@ it('moves original products to thrift prices once and keeps seller edits', async
   await settings.save();
   assert.equal(await applyThriftCatalog(), 0);
   assert.equal((await getStoreSettings()).freeShippingThreshold, 25000);
+});
+
+it('adds each thrift pair once and does not bring back a deleted one', async () => {
+  await createProduct(); // makes sure the Sneakers category exists
+  assert.equal(await addThriftPairs(), 1);
+
+  const samba = await Product.findOne({ sku: 'THR-SNK-001' });
+  assert.equal(samba.price, 7999);
+  assert.equal(samba.status, 'active');
+  assert.deepEqual(samba.sizes.map(({ size, stock }) => ({ size, stock })), [{ size: 'UK 8', stock: 1 }]);
+  assert.equal(await addThriftPairs(), 0);
+
+  await samba.deleteOne();
+  assert.equal(await addThriftPairs(), 0);
+  assert.equal(await Product.exists({ sku: 'THR-SNK-001' }), null);
 });

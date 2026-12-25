@@ -2,6 +2,7 @@
 import 'dotenv/config';
 import app from './app.js';
 import { connectDB } from './config/db.js';
+import { addThriftPairs } from './utils/addThriftPairs.js';
 import { applyThriftCatalog } from './utils/applyThriftCatalog.js';
 
 const PORT = Number(process.env.PORT) || 5000;
@@ -13,8 +14,10 @@ async function startServer() {
       try {
         const updated = await applyThriftCatalog();
         if (updated) console.log(`[Catalog] Moved ${updated} product(s) to thrift prices.`);
+        const added = await addThriftPairs();
+        if (added) console.log(`[Catalog] Added ${added} thrift pair(s).`);
       } catch (error) {
-        console.error(`[Catalog] Thrift price update failed: ${error.message}`);
+        console.error(`[Catalog] Thrift catalog update failed: ${error.message}`);
       }
     }
 
