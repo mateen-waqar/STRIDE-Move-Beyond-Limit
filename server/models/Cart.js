@@ -39,6 +39,11 @@ const cartSchema = new mongoose.Schema(
       type: [cartItemSchema],
       default: [],
     },
+    // ID of the last guest bag merged at sign-in, so a retried request is not added twice
+    lastGuestMergeId: {
+      type: String,
+      default: null,
+    },
   },
   { timestamps: true }
 );

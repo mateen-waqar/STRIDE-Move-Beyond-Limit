@@ -16,7 +16,8 @@ export default function LoginPage() {
   const [success, setSuccess] = useState('');
 
   if (isAuthenticated) {
-    return <Navigate to={isSeller ? '/seller' : '/account'} replace />;
+    const customerDestination = location.state?.from?.pathname || '/account';
+    return <Navigate to={isSeller ? '/seller' : customerDestination} replace />;
   }
 
   const handleSubmit = async (e) => {
