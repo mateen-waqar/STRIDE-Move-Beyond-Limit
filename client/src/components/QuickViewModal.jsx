@@ -54,6 +54,9 @@ export default function QuickViewModal({ product, onClose }) {
             <p className="mt-1 text-base font-semibold text-neutral-900">
               {formatPKR(product.price)}
             </p>
+            {product.condition && (
+              <p className="mt-1 text-xs text-neutral-600">Condition: {product.condition}/10</p>
+            )}
             <p className="mt-4 text-xs leading-relaxed text-neutral-600">{product.description}</p>
 
             {(product.colors || []).length > 0 && (
