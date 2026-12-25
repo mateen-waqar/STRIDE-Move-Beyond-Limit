@@ -45,7 +45,8 @@ const cartSchema = new mongoose.Schema(
       default: null,
     },
   },
-  { timestamps: true }
+  // A save fails if another request changed the bag first, and utils/cartUpdate.js tries it again
+  { timestamps: true, optimisticConcurrency: true }
 );
 
 const Cart = mongoose.model('Cart', cartSchema);

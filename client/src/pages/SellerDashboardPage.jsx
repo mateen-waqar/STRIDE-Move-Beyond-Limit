@@ -173,7 +173,7 @@ export default function SellerDashboardPage() {
         <Total
           label="Revenue"
           value={formatPKR(metrics.totalRevenue)}
-          note="Leaves out cancelled orders"
+          note="Leaves out cancelled and returned orders"
         />
         <Total
           label="Orders"

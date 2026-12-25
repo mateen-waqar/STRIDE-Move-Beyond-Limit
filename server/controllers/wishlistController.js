@@ -1,14 +1,14 @@
 import Product from '../models/Product.js';
 import Wishlist from '../models/Wishlist.js';
+import { CATEGORY_FIELDS, isOnSale } from '../utils/availability.js';
 import { ensureDatabaseConnected, isValidObjectId } from '../utils/dbCheck.js';
 
 async function getPopulatedWishlist(userId) {
   const doc = await Wishlist.findOne({ user: userId }).populate({
     path: 'products',
-    match: { status: 'active' },
-    populate: { path: 'category', select: 'name slug' },
+    populate: { path: 'category', select: CATEGORY_FIELDS },
   });
-  return doc?.products || [];
+  return (doc?.products || []).filter(isOnSale);
 }
 
 export async function getWishlist(req, res, next) {

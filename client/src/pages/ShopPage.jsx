@@ -12,12 +12,13 @@ import Dialog from '../components/ui/Dialog.jsx';
 import EmptyState from '../components/ui/EmptyState.jsx';
 import PageHeader from '../components/ui/PageHeader.jsx';
 
-const FILTER_NAMES = ['size', 'category', 'price', 'color', 'stock'];
+const FILTER_NAMES = ['search', 'size', 'category', 'price', 'color', 'stock'];
 
 function toApiParams(filters, sort) {
   const range = PRICE_RANGES.find((r) => r.id === filters.price);
   return {
     sort,
+    ...(filters.search && { search: filters.search }),
     ...(filters.category && { category: filters.category }),
     ...(filters.size && { size: filters.size }),
     ...(filters.color && { color: filters.color }),
@@ -30,6 +31,7 @@ function toApiParams(filters, sort) {
 function describeFilter(name, value) {
   if (name === 'price') return PRICE_RANGES.find((r) => r.id === value)?.label;
   if (name === 'stock') return 'In stock';
+  if (name === 'search') return `“${value}”`;
   return value;
 }
 

@@ -10,6 +10,7 @@ import ConditionScore from '../components/ConditionScore.jsx';
 import ProductGrid from '../components/ProductGrid.jsx';
 import PurchaseOptions from '../components/PurchaseOptions.jsx';
 import EmptyState from '../components/ui/EmptyState.jsx';
+import LoadFailed from '../components/ui/LoadFailed.jsx';
 
 function findGrade(score) {
   return CONDITION_GUIDE.find((row) => score >= Number(row.grade.split('–')[0]));
@@ -73,7 +74,7 @@ function DeliveryNote() {
 
 export default function ProductDetailPage() {
   const { id } = useParams();
-  const [result, setResult] = useState({ id: null, product: null, error: '' });
+  const [result, setResult] = useState({ id: null, product: null, error: '', isMissing: false });
   const [related, setRelated] = useState([]);
   const photoRef = useRef(null);
 
@@ -98,7 +99,8 @@ export default function ProductDetailPage() {
         setResult({
           id,
           product: null,
-          error: err.response?.data?.message || 'We could not load this pair.',
+          isMissing: err.response?.status === 404,
+          error: err.response?.data?.message,
         });
       });
 
@@ -124,13 +126,14 @@ export default function ProductDetailPage() {
     );
   }
 
-  const { product, error } = result;
+  const { product, error, isMissing } = result;
+  if (!product && !isMissing) return <LoadFailed>{error}</LoadFailed>;
   if (!product) {
     return (
       <div className="shell py-12">
         <EmptyState
           title="This pair isn't available"
-          text={error}
+          text="It may have sold, or the link may be old."
           to="/shop"
           action="See all shoes"
         />

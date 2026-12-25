@@ -9,6 +9,7 @@ const TONES = {
   low: 'bg-amber-100 text-amber-900',
   'sold out': 'bg-red-100 text-red-900',
   cancelled: 'bg-red-100 text-red-900',
+  returned: 'bg-red-100 text-red-900',
   archived: 'bg-red-100 text-red-900',
 };
 

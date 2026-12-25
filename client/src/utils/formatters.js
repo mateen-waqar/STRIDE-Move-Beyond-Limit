@@ -30,6 +30,8 @@ export function formatShipping(fee) {
   return fee === 0 ? 'Free' : formatPKR(fee);
 }
 
+export const isInStock = (product) => (product.sizes || []).some((s) => s.stock > 0);
+
 /** Sizes in stock, written the way they appear on a shoebox: "UK 7, 8, 9". */
 export function describeSizes(sizes = []) {
   const inStock = sizes.filter((s) => (s.stock !== undefined ? s.stock > 0 : s.available));

@@ -62,7 +62,7 @@ const statusHistorySchema = new mongoose.Schema(
   {
     status: {
       type: String,
-      enum: ['pending', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled'],
+      enum: ['pending', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled', 'returned'],
       required: true,
     },
     changedAt: {
@@ -85,6 +85,10 @@ const orderSchema = new mongoose.Schema(
       required: true,
       unique: true,
       trim: true,
+    },
+    // Sent by the checkout page, so an order whose reply was lost is not placed twice
+    checkoutId: {
+      type: String,
     },
     user: {
       type: mongoose.Schema.Types.ObjectId,
@@ -131,7 +135,7 @@ const orderSchema = new mongoose.Schema(
     },
     orderStatus: {
       type: String,
-      enum: ['pending', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled'],
+      enum: ['pending', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled', 'returned'],
       default: 'pending',
     },
     statusHistory: {
@@ -146,12 +150,23 @@ const orderSchema = new mongoose.Schema(
       cancelledAt: { type: Date, default: null },
       cancelledBy: { type: String, enum: ['customer', 'seller', null], default: null },
       reason: { type: String, trim: true, default: '' },
+      // Pairs that could not go back into stock, because the size or product was removed
+      notRestocked: {
+        type: [
+          new mongoose.Schema({ name: String, size: String, quantity: Number }, { _id: false }),
+        ],
+        default: undefined,
+      },
     },
   },
   { timestamps: true }
 );
 
 orderSchema.index({ user: 1, createdAt: -1 });
+orderSchema.index(
+  { user: 1, checkoutId: 1 },
+  { unique: true, partialFilterExpression: { checkoutId: { $type: 'string' } } }
+);
 orderSchema.index({ orderStatus: 1, createdAt: -1 });
 
 const Order = mongoose.model('Order', orderSchema);

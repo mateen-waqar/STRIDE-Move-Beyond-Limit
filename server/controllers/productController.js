@@ -1,13 +1,16 @@
 import Category from '../models/Category.js';
 import Product from '../models/Product.js';
 import { ALLOWED_CATEGORY_SLUGS, isAllowedCategorySlug } from '../utils/allowedCategories.js';
-import { ensureDatabaseConnected, isValidObjectId } from '../utils/dbCheck.js';
+import { CATEGORY_FIELDS, isOnSale } from '../utils/availability.js';
+import { cleanText, ensureDatabaseConnected, isValidObjectId } from '../utils/dbCheck.js';
 import { escapeRegex } from '../utils/regex.js';
 import { buildProductSearch } from '../utils/productSearch.js';
 import { slugify } from '../utils/slugify.js';
 import {
   findDuplicateSize,
+  normalizeSize,
   parsePreviousStock,
+  sortSizes,
   updateProductWithStock,
 } from '../utils/stockUpdate.js';
 
@@ -17,6 +20,44 @@ const duplicateSizeMessage = (size) => `${size} is listed more than once. Keep o
 async function sendStockConflict(res, id, message) {
   const product = await Product.findById(id).populate('category', 'name slug');
   return res.status(409).json({ success: false, message, product });
+}
+
+// Names for the fields that two open tabs can change, as the seller sees them
+const FIELD_LABELS = {
+  name: 'The name',
+  subtitle: 'The short line',
+  description: 'The description',
+  price: 'The price',
+  compareAtPrice: 'The price when new',
+  condition: 'The condition',
+  category: 'The category',
+  images: 'The photos',
+  colors: 'The colours',
+  sku: 'The SKU',
+  status: 'The status',
+  featured: 'The "Show first" choice',
+  specifications: 'The details',
+};
+
+/**
+ * Keeps changes saved in another tab. `opened` is the product as the form first showed it: a field
+ * the seller left alone keeps its saved value, and one changed in both places is refused.
+ */
+function mergeProductFields(changes, opened, saved) {
+  const isSame = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+  const merged = { ...changes };
+  for (const [field, label] of Object.entries(FIELD_LABELS)) {
+    if (changes[field] === undefined || isSame(opened[field], saved[field])) continue;
+    if (isSame(changes[field], opened[field])) merged[field] = saved[field];
+    else if (!isSame(changes[field], saved[field])) {
+      const error = new Error(
+        `${label} was also changed in another tab. Reload this page to see it, then edit again.`
+      );
+      error.statusCode = 409;
+      throw error;
+    }
+  }
+  return merged;
 }
 
 function sanitizeProductPayload(body) {
@@ -37,7 +78,7 @@ function sanitizeProductPayload(body) {
   const sizes = Array.isArray(body.sizes)
     ? body.sizes
         .map((s) => ({
-          size: String(s?.size || '').trim(),
+          size: normalizeSize(cleanText(s?.size)),
           stock: Number(s?.stock),
           previousStock: parsePreviousStock(s?.previousStock),
         }))
@@ -45,30 +86,30 @@ function sanitizeProductPayload(body) {
     : [];
 
   return {
-    name: body.name?.trim(),
-    subtitle: body.subtitle?.trim() || '',
-    description: body.description?.trim(),
-    price: body.price !== undefined ? Number(body.price) : undefined,
+    name: cleanText(body.name),
+    subtitle: cleanText(body.subtitle),
+    description: cleanText(body.description),
+    price: Number(body.price),
     compareAtPrice:
       body.compareAtPrice !== undefined && body.compareAtPrice !== null && body.compareAtPrice !== ''
         ? Number(body.compareAtPrice)
         : null,
     // Left out when missing, so an update without it keeps the saved condition
     ...(body.condition !== undefined && { condition: Number(body.condition) }),
-    category: body.category,
+    category: String(body.category?._id || body.category || ''),
     gender: body.gender !== undefined ? String(body.gender).trim() : 'Men',
     images,
     colors,
     sizes,
-    sku: body.sku?.trim().toUpperCase(),
-    status: body.status || 'draft',
+    sku: cleanText(body.sku).toUpperCase(),
+    status: cleanText(body.status) || 'draft',
     featured: Boolean(body.featured),
     specifications: {
-      upper: body.specifications?.upper?.trim() || '',
-      midsole: body.specifications?.midsole?.trim() || '',
-      outsole: body.specifications?.outsole?.trim() || '',
-      weight: body.specifications?.weight?.trim() || '',
-      drop: body.specifications?.drop?.trim() || '',
+      upper: cleanText(body.specifications?.upper),
+      midsole: cleanText(body.specifications?.midsole),
+      outsole: cleanText(body.specifications?.outsole),
+      weight: cleanText(body.specifications?.weight),
+      drop: cleanText(body.specifications?.drop),
     },
   };
 }
@@ -80,14 +121,11 @@ function validateProductFields(data) {
   if (!data.description || data.description.length < 10) {
     return 'Product description must be at least 10 characters.';
   }
-  if (data.price === undefined || Number.isNaN(data.price) || data.price < 0) {
-    return 'Price must be a valid non-negative number.';
+  if (!Number.isFinite(data.price) || data.price <= 0) {
+    return 'Price must be more than 0.';
   }
-  if (
-    data.compareAtPrice !== null &&
-    (Number.isNaN(data.compareAtPrice) || data.compareAtPrice < 0)
-  ) {
-    return 'Compare-at price must be a valid non-negative number.';
+  if (data.compareAtPrice !== null && !(data.compareAtPrice > data.price)) {
+    return 'The price when new must be higher than the price. Leave it empty if you are not sure.';
   }
   if (
     data.condition !== undefined &&
@@ -178,14 +216,13 @@ export async function getPublicProducts(req, res, next) {
       filter['colors.name'] = new RegExp(escapeRegex(color), 'i');
     }
 
-    if (minPrice !== undefined || maxPrice !== undefined) {
-      filter.price = {};
-      if (minPrice !== undefined && !Number.isNaN(Number(minPrice))) {
-        filter.price.$gte = Number(minPrice);
-      }
-      if (maxPrice !== undefined && !Number.isNaN(Number(maxPrice))) {
-        filter.price.$lte = Number(maxPrice);
-      }
+    const lowest = Number(minPrice || NaN);
+    const highest = Number(maxPrice || NaN);
+    if (!Number.isNaN(lowest) || !Number.isNaN(highest)) {
+      filter.price = {
+        ...(!Number.isNaN(lowest) && { $gte: lowest }),
+        ...(!Number.isNaN(highest) && { $lte: highest }),
+      };
     }
 
     const searchFilters = buildProductSearch(search, allowedCats);
@@ -216,18 +253,11 @@ export async function getPublicProductById(req, res, next) {
     if (!ensureDatabaseConnected(res)) return;
 
     const { id } = req.params;
-    const query = isValidObjectId(id)
-      ? { _id: id, status: 'active', gender: 'Men' }
-      : { slug: id.toLowerCase(), status: 'active', gender: 'Men' };
+    const product = await Product.findOne(
+      isValidObjectId(id) ? { _id: id } : { slug: id.toLowerCase() }
+    ).populate('category', CATEGORY_FIELDS);
 
-    const product = await Product.findOne(query).populate('category', 'name slug status');
-
-    if (
-      !product ||
-      !product.category ||
-      product.category.status !== 'active' ||
-      !isAllowedCategorySlug(product.category.slug)
-    ) {
+    if (!isOnSale(product)) {
       return res.status(404).json({ success: false, message: 'Product not found.' });
     }
 
@@ -321,7 +351,8 @@ export async function createProduct(req, res, next) {
       });
     }
 
-    const baseSlug = slugify(payload.name);
+    // A name without English letters or numbers, such as one in Urdu, gives no slug
+    const baseSlug = slugify(payload.name) || slugify(payload.sku) || 'shoe';
     const slugExists = await Product.findOne({ slug: baseSlug });
     const finalSlug = slugExists ? `${baseSlug}-${Date.now().toString().slice(-4)}` : baseSlug;
 
@@ -335,6 +366,7 @@ export async function createProduct(req, res, next) {
 
     const product = await Product.create({
       ...payload,
+      sizes: sortSizes(payload.sizes),
       slug: finalSlug,
     });
 
@@ -366,12 +398,6 @@ export async function updateProduct(req, res, next) {
       return res.status(400).json({ success: false, message: 'Invalid product ID.' });
     }
 
-    const payload = sanitizeProductPayload(req.body);
-    const validationError = validateProductFields(payload);
-    if (validationError) {
-      return res.status(400).json({ success: false, message: validationError });
-    }
-
     if (!ensureDatabaseConnected(res)) return;
 
     const existingProduct = await Product.findById(id);
@@ -379,11 +405,29 @@ export async function updateProduct(req, res, next) {
       return res.status(404).json({ success: false, message: 'Product not found.' });
     }
 
+    let payload = sanitizeProductPayload(req.body);
+    if (req.body.opened && typeof req.body.opened === 'object') {
+      payload = mergeProductFields(
+        payload,
+        sanitizeProductPayload(req.body.opened),
+        sanitizeProductPayload(existingProduct.toObject())
+      );
+    }
+    const validationError = validateProductFields(payload);
+    if (validationError) {
+      return res.status(400).json({ success: false, message: validationError });
+    }
+
     const categoryDoc = await Category.findById(payload.category);
     if (!categoryDoc) {
       return res.status(400).json({ success: false, message: 'Selected category does not exist.' });
     }
-    if (categoryDoc.status !== 'active' || !isAllowedCategorySlug(categoryDoc.slug)) {
+    // A product may stay in a category that was switched off, so its other details can be edited
+    const keepsCategory = payload.category === String(existingProduct.category);
+    if (
+      !keepsCategory &&
+      (categoryDoc.status !== 'active' || !isAllowedCategorySlug(categoryDoc.slug))
+    ) {
       return res.status(400).json({
         success: false,
         message: 'Products can only be assigned to active Sneakers, Boots, or Joggers categories.',
@@ -398,15 +442,8 @@ export async function updateProduct(req, res, next) {
       });
     }
 
+    // The slug stays as it is after a rename, so links shared earlier keep working
     const { sizes, ...changes } = payload;
-    if (payload.name !== existingProduct.name) {
-      const baseSlug = slugify(payload.name);
-      const slugConflict = await Product.findOne({ _id: { $ne: id }, slug: baseSlug });
-      changes.slug = slugConflict
-        ? `${baseSlug}-${Date.now().toString().slice(-4)}`
-        : baseSlug;
-    }
-
     const openedSizes = Array.isArray(req.body.openedSizes)
       ? req.body.openedSizes.map((size) => String(size).trim())
       : null;
@@ -474,7 +511,7 @@ export async function updateProductInventory(req, res, next) {
 
     const sanitizedSizes = [];
     for (const item of sizes) {
-      const sizeLabel = String(item?.size || '').trim();
+      const sizeLabel = normalizeSize(cleanText(item?.size));
       const stockNum = Number(item?.stock);
       if (!sizeLabel) {
         return res.status(400).json({ success: false, message: 'Each entry must have a size.' });

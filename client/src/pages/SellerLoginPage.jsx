@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth.js';
 import Logo from '../components/Logo.jsx';
 import Notice from '../components/ui/Notice.jsx';
@@ -8,6 +8,9 @@ import PasswordField from '../components/ui/PasswordField.jsx';
 export default function SellerLoginPage() {
   const { isAuthenticated, isSeller, login, logout } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  const from = location.state?.from;
+  const destination = from ? `${from.pathname}${from.search || ''}` : '/seller';
 
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -15,7 +18,7 @@ export default function SellerLoginPage() {
   const [error, setError] = useState('');
 
   if (isAuthenticated && isSeller) {
-    return <Navigate to="/seller" replace />;
+    return <Navigate to={destination} replace />;
   }
 
   const handleSubmit = async (e) => {
@@ -31,11 +34,11 @@ export default function SellerLoginPage() {
     try {
       const data = await login({ email: email.trim(), password });
       if (data.user?.role !== 'seller') {
-        await logout();
+        await logout().catch(() => {});
         setError('This account is not a seller account.');
         return;
       }
-      navigate('/seller', { replace: true });
+      navigate(destination, { replace: true });
     } catch (err) {
       setError(err.response?.data?.message || 'We could not sign you in. Please try again.');
     } finally {

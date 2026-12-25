@@ -16,7 +16,22 @@ function editConflict(whatHappened) {
   );
 }
 
-const sizeKey = (size) => size.toLowerCase();
+/** Writes a size the way the shop's size filter expects it: "9", "uk9" and "UK 9" are all "UK 9". */
+export function normalizeSize(size) {
+  const [, number] = size.match(/^(?:uk\s*)?(\d{1,2}(?:\.5)?)$/i) || [];
+  return number ? `UK ${Number(number)}` : size;
+}
+
+const sizeKey = (size) => normalizeSize(size).toLowerCase();
+
+/** Smallest size first. Labels that are not a number go last, in the order they were typed. */
+export function sortSizes(sizes) {
+  const toNumber = ({ size }) => Number(size.replace(/^UK\s*/i, '')) || Infinity;
+  return [...sizes].sort((a, b) => {
+    const [first, second] = [toNumber(a), toNumber(b)];
+    return first === second ? 0 : first - second;
+  });
+}
 
 /** Returns the first size listed more than once, or null. Sales only ever use the first entry. */
 export function findDuplicateSize(sizes) {
@@ -73,12 +88,13 @@ function mergeSizes(submitted, current, { keepUnlisted = false, openedSizes = nu
   }
 
   if (merged.length === 0) throw editConflict('These sizes were removed');
-  return merged;
+  return sortSizes(merged);
 }
 
 /**
  * Applies `changes` and the submitted sizes to a product in one step. If a sale or a new size
- * lands between reading and writing the stock, nothing is written and the merge runs again on the new stock.
+ * lands between reading and writing the stock, nothing is written and the merge runs again on the
+ * new stock.
  * Returns the updated product, or null when it does not exist.
  */
 export async function updateProductWithStock(id, sizes, changes = {}, mergeOptions = {}) {

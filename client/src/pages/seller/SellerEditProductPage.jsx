@@ -28,8 +28,10 @@ export default function SellerEditProductPage() {
         setCategories(
           cats.filter(
             (c) =>
-              c.status === 'active' &&
-              ['sneakers', 'boots', 'joggers'].includes(c.slug?.toLowerCase())
+              // The product's own category stays in the list even when it is switched off
+              c._id === prod.category?._id ||
+              (c.status === 'active' &&
+                ['sneakers', 'boots', 'joggers'].includes(c.slug?.toLowerCase()))
           )
         );
       })

@@ -11,13 +11,17 @@ import wishlistRoutes from './routes/wishlistRoutes.js';
 import orderRoutes from './routes/orderRoutes.js';
 import settingsRoutes from './routes/settingsRoutes.js';
 import newsletterRoutes from './routes/newsletterRoutes.js';
+import shareRoutes from './routes/shareRoutes.js';
+import { getSiteUrl } from './utils/siteUrl.js';
 import { blockCrossSiteWrites } from './middleware/crossSiteMiddleware.js';
 import { notFound, errorHandler } from './middleware/errorMiddleware.js';
 
 const app = express();
+app.disable('x-powered-by');
+// Every query value is plain text, even when it is repeated in the address
+app.set('query parser', (query) => Object.fromEntries(new URLSearchParams(query)));
 
-// Browsers send the origin without a trailing slash, so one in CLIENT_URL would never match.
-const allowedOrigin = (process.env.CLIENT_URL?.trim() || 'http://localhost:5173').replace(/\/+$/, '');
+const allowedOrigin = getSiteUrl();
 
 app.use(
   cors({
@@ -33,6 +37,10 @@ app.use((req, _res, next) => {
   next();
 });
 app.use(cookieParser());
+app.use((_req, res, next) => {
+  res.set('X-Content-Type-Options', 'nosniff');
+  next();
+});
 
 app.get('/', (req, res) => {
   res.status(200).json({
@@ -52,6 +60,7 @@ app.use('/api/wishlist', wishlistRoutes);
 app.use('/api/orders', orderRoutes);
 app.use('/api/settings', settingsRoutes);
 app.use('/api/newsletter', newsletterRoutes);
+app.use('/api/share', shareRoutes);
 
 app.use(notFound);
 app.use(errorHandler);

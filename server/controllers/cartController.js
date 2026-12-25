@@ -1,6 +1,8 @@
 import Cart from '../models/Cart.js';
 import Product from '../models/Product.js';
-import { ensureDatabaseConnected, isValidObjectId } from '../utils/dbCheck.js';
+import { cleanText, ensureDatabaseConnected, isValidObjectId } from '../utils/dbCheck.js';
+import { CATEGORY_FIELDS, isOnSale } from '../utils/availability.js';
+import { updateCart } from '../utils/cartUpdate.js';
 import { calculateShippingFee } from '../utils/pricing.js';
 import { getStoreSettings } from '../utils/storeSettings.js';
 
@@ -15,7 +17,7 @@ function pairsInBag(cart, productId, size) {
 
 async function formatCartPayload(cartDoc) {
   const validItems = (cartDoc?.items || []).filter(
-    (item) => item.product && item.product.status === 'active'
+    (item) => isOnSale(item.product)
   );
 
   const items = validItems.map((item) => {
@@ -53,19 +55,19 @@ async function formatCartPayload(cartDoc) {
 async function getPopulatedCart(userId) {
   const cart = await Cart.findOne({ user: userId }).populate({
     path: 'items.product',
-    select: 'name price images sizes colors status category',
-    populate: { path: 'category', select: 'name' },
+    select: 'name price images sizes colors status gender category',
+    populate: { path: 'category', select: CATEGORY_FIELDS },
   });
 
   // Archived or deleted products are hidden from the bag, so also remove them from
   // the saved cart. Otherwise checkout rejects an item the customer cannot see.
   const unavailableIds = (cart?.items || [])
-    .filter((item) => item.product?.status !== 'active')
+    .filter((item) => !isOnSale(item.product))
     .map((item) => item._id);
   if (unavailableIds.length > 0) {
     await Cart.updateOne(
       { _id: cart._id },
-      { $pull: { items: { _id: { $in: unavailableIds } } } }
+      { $pull: { items: { _id: { $in: unavailableIds } } }, $inc: { __v: 1 } }
     );
   }
 
@@ -93,7 +95,7 @@ export async function addCartItem(req, res, next) {
       return res.status(400).json({ success: false, message: 'Valid productId is required.' });
     }
 
-    const cleanSize = String(size || '').trim();
+    const cleanSize = cleanText(size);
     if (!cleanSize) {
       return res.status(400).json({ success: false, message: 'Shoe size is required.' });
     }
@@ -108,56 +110,49 @@ export async function addCartItem(req, res, next) {
 
     if (!ensureDatabaseConnected(res)) return;
 
-    const product = await Product.findById(productId);
-    if (!product || product.status !== 'active' || product.gender !== 'Men') {
-      return res.status(404).json({
-        success: false,
-        message: 'Product is unavailable or not found.',
-      });
+    const refusal = await updateCart(req.user._id, async (cart) => {
+      const product = await Product.findById(productId).populate('category', CATEGORY_FIELDS);
+      if (!isOnSale(product)) {
+        return { status: 404, message: 'Product is unavailable or not found.' };
+      }
+
+      const sizeEntry = product.sizes.find((s) => s.size === cleanSize);
+      if (!sizeEntry) {
+        return {
+          status: 400,
+          message: `Size "${cleanSize}" does not exist for ${product.name}.`,
+        };
+      }
+      if (pairsInBag(cart, product._id, cleanSize) + qty > sizeEntry.stock) {
+        return {
+          status: 400,
+          message: `Only ${sizeEntry.stock} pair(s) available for ${product.name} (${cleanSize}).`,
+        };
+      }
+
+      const cleanColor = cleanText(color) || product.colors?.[0]?.name || 'Default';
+      const existingItem = cart.items.find(
+        (item) =>
+          item.product.toString() === product._id.toString() &&
+          item.size === cleanSize &&
+          item.color === cleanColor
+      );
+      if (existingItem) {
+        existingItem.quantity += qty;
+      } else {
+        cart.items.push({
+          product: product._id,
+          size: cleanSize,
+          color: cleanColor,
+          quantity: qty,
+        });
+      }
+      return undefined;
+    });
+    if (refusal) {
+      return res.status(refusal.status).json({ success: false, message: refusal.message });
     }
 
-    const sizeEntry = product.sizes.find((s) => s.size === cleanSize);
-    if (!sizeEntry) {
-      return res.status(400).json({
-        success: false,
-        message: `Size "${cleanSize}" does not exist for ${product.name}.`,
-      });
-    }
-
-    const cleanColor = String(color || product.colors?.[0]?.name || 'Default').trim();
-
-    let cart = await Cart.findOne({ user: req.user._id });
-    if (!cart) {
-      cart = new Cart({ user: req.user._id, items: [] });
-    }
-
-    const existingItem = cart.items.find(
-      (item) =>
-        item.product.toString() === product._id.toString() &&
-        item.size === cleanSize &&
-        item.color === cleanColor
-    );
-
-    const desiredTotalQty = (existingItem ? existingItem.quantity : 0) + qty;
-    if (pairsInBag(cart, product._id, cleanSize) + qty > sizeEntry.stock) {
-      return res.status(400).json({
-        success: false,
-        message: `Only ${sizeEntry.stock} pair(s) available for ${product.name} (${cleanSize}).`,
-      });
-    }
-
-    if (existingItem) {
-      existingItem.quantity = desiredTotalQty;
-    } else {
-      cart.items.push({
-        product: product._id,
-        size: cleanSize,
-        color: cleanColor,
-        quantity: qty,
-      });
-    }
-
-    await cart.save();
     const populated = await getPopulatedCart(req.user._id);
 
     res.status(200).json({
@@ -189,22 +184,21 @@ export async function mergeGuestCart(req, res, next) {
 
     if (!ensureDatabaseConnected(res)) return;
 
-    const cart =
-      (await Cart.findOne({ user: req.user._id })) || new Cart({ user: req.user._id, items: [] });
     const cleanMergeId = typeof mergeId === 'string' ? mergeId.slice(0, 100) : null;
-    const alreadyMerged = Boolean(cleanMergeId) && cart.lastGuestMergeId === cleanMergeId;
     const notices = new Set();
 
-    if (!alreadyMerged) {
+    await updateCart(req.user._id, async (cart) => {
+      notices.clear();
+      if (cleanMergeId && cart.lastGuestMergeId === cleanMergeId) return;
+
       const productIds = items
         .map((item) => item?.productId)
         .filter((id) => typeof id === 'string' && isValidObjectId(id));
-      const products = await Product.find({
-        _id: { $in: productIds },
-        status: 'active',
-        gender: 'Men',
-      });
-      const productsById = new Map(products.map((p) => [p._id.toString(), p]));
+      const products = await Product.find({ _id: { $in: productIds } }).populate(
+        'category',
+        CATEGORY_FIELDS
+      );
+      const productsById = new Map(products.filter(isOnSale).map((p) => [p._id.toString(), p]));
 
       for (const guestItem of items) {
         const qty = Number(guestItem?.quantity);
@@ -242,8 +236,7 @@ export async function mergeGuestCart(req, res, next) {
       }
 
       cart.lastGuestMergeId = cleanMergeId;
-      await cart.save();
-    }
+    });
 
     const populated = await getPopulatedCart(req.user._id);
     res.status(200).json({
@@ -275,51 +268,39 @@ export async function updateCartItem(req, res, next) {
 
     if (!ensureDatabaseConnected(res)) return;
 
-    const cart = await Cart.findOne({ user: req.user._id });
-    if (!cart) {
-      return res.status(404).json({ success: false, message: 'Cart not found.' });
+    const refusal = await updateCart(req.user._id, async (cart) => {
+      const item = cart.items.id(itemId);
+      if (!item) return { status: 404, message: 'Cart item not found.' };
+      if (qty <= 0) {
+        item.deleteOne();
+        return undefined;
+      }
+
+      const product = await Product.findById(item.product).populate('category', CATEGORY_FIELDS);
+      if (!isOnSale(product)) {
+        return { status: 400, message: 'This product is no longer available.' };
+      }
+
+      const sizeEntry = product.sizes.find((s) => s.size === item.size);
+      const totalForSize = pairsInBag(cart, item.product, item.size) - item.quantity + qty;
+      // Lowering a quantity is always allowed, even while the bag still holds more than is left
+      if (qty > item.quantity && (!sizeEntry || totalForSize > sizeEntry.stock)) {
+        return {
+          status: 400,
+          message: `Only ${sizeEntry ? sizeEntry.stock : 0} pair(s) available in ${item.size}.`,
+        };
+      }
+      item.quantity = qty;
+      return undefined;
+    });
+    if (refusal) {
+      return res.status(refusal.status).json({ success: false, message: refusal.message });
     }
 
-    const item = cart.items.id(itemId);
-    if (!item) {
-      return res.status(404).json({ success: false, message: 'Cart item not found.' });
-    }
-
-    if (qty <= 0) {
-      item.deleteOne();
-      await cart.save();
-      const populated = await getPopulatedCart(req.user._id);
-      return res.status(200).json({
-        success: true,
-        message: 'Item removed from bag.',
-        cart: await formatCartPayload(populated),
-      });
-    }
-
-    const product = await Product.findById(item.product);
-    if (!product || product.status !== 'active') {
-      return res.status(400).json({
-        success: false,
-        message: 'This product is no longer available.',
-      });
-    }
-
-    const sizeEntry = product.sizes.find((s) => s.size === item.size);
-    const totalForSize = pairsInBag(cart, item.product, item.size) - item.quantity + qty;
-    // Lowering a quantity is always allowed, even while the bag still holds more than is left
-    if (qty > item.quantity && (!sizeEntry || totalForSize > sizeEntry.stock)) {
-      return res.status(400).json({
-        success: false,
-        message: `Only ${sizeEntry ? sizeEntry.stock : 0} pair(s) available in ${item.size}.`,
-      });
-    }
-
-    item.quantity = qty;
-    await cart.save();
     const populated = await getPopulatedCart(req.user._id);
-
     res.status(200).json({
       success: true,
+      message: qty <= 0 ? 'Item removed from bag.' : 'Bag updated.',
       cart: await formatCartPayload(populated),
     });
   } catch (error) {
@@ -336,18 +317,16 @@ export async function removeCartItem(req, res, next) {
 
     if (!ensureDatabaseConnected(res)) return;
 
-    const cart = await Cart.findOne({ user: req.user._id });
-    if (!cart) {
-      return res.status(404).json({ success: false, message: 'Cart not found.' });
+    const refusal = await updateCart(req.user._id, (cart) => {
+      const item = cart.items.id(itemId);
+      if (!item) return { status: 404, message: 'Cart item not found.' };
+      item.deleteOne();
+      return undefined;
+    });
+    if (refusal) {
+      return res.status(refusal.status).json({ success: false, message: refusal.message });
     }
 
-    const item = cart.items.id(itemId);
-    if (!item) {
-      return res.status(404).json({ success: false, message: 'Cart item not found.' });
-    }
-
-    item.deleteOne();
-    await cart.save();
     const populated = await getPopulatedCart(req.user._id);
 
     res.status(200).json({
@@ -365,7 +344,7 @@ export async function clearCart(req, res, next) {
 
     await Cart.findOneAndUpdate(
       { user: req.user._id },
-      { items: [] },
+      { $set: { items: [] }, $inc: { __v: 1 } },
       { upsert: true }
     );
 

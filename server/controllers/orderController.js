@@ -3,14 +3,20 @@ import mongoose from 'mongoose';
 import Cart from '../models/Cart.js';
 import Order from '../models/Order.js';
 import Product from '../models/Product.js';
-import { ensureDatabaseConnected, isValidObjectId } from '../utils/dbCheck.js';
+import { CATEGORY_FIELDS, isOnSale } from '../utils/availability.js';
+import { cleanText, ensureDatabaseConnected, isValidObjectId } from '../utils/dbCheck.js';
 import { calculateShippingFee } from '../utils/pricing.js';
+import { readShippingAddress } from '../utils/shippingAddress.js';
 import { getStoreSettings } from '../utils/storeSettings.js';
 import {
   cancelOrderAndRestoreStock,
   CUSTOMER_CANCELLABLE_STATUSES,
   isTransactionUnsupportedError,
 } from '../utils/orderWorkflow.js';
+
+// One account must not be able to take the whole stock on cash on delivery
+const MAX_PAIRS_PER_ORDER = 10;
+const MAX_ORDERS_PER_HOUR = 10;
 
 function generateOrderNumber() {
   const datePart = new Date().toISOString().slice(0, 10).replace(/-/g, '');
@@ -31,50 +37,33 @@ function assertExpectedTotal(expectedTotal, total) {
   throw err;
 }
 
-function validateShippingAddress(addr) {
-  if (!addr || typeof addr !== 'object') {
-    return 'Shipping address is required.';
-  }
-  const required = [
-    ['fullName', 'Full name'],
-    ['email', 'Email'],
-    ['phone', 'Phone number'],
-    ['address', 'Street address'],
-    ['city', 'City'],
-    ['province', 'Province'],
-  ];
-  for (const [key, label] of required) {
-    if (!addr[key] || !String(addr[key]).trim()) {
-      return `${label} is required.`;
-    }
-  }
-  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(addr.email).trim())) {
-    return 'Please provide a valid email address.';
-  }
-  return null;
+function findPlacedOrder(userId, checkoutId) {
+  const id = cleanText(checkoutId).slice(0, 100);
+  return id ? Order.findOne({ user: userId, checkoutId: id }) : Promise.resolve(null);
 }
 
-function buildSanitizedAddress(addr) {
-  return {
-    fullName: String(addr.fullName).trim(),
-    email: String(addr.email).trim().toLowerCase(),
-    phone: String(addr.phone).trim(),
-    address: String(addr.address).trim(),
-    city: String(addr.city).trim(),
-    province: String(addr.province).trim(),
-    postalCode: addr.postalCode ? String(addr.postalCode).trim() : '',
-  };
+function sendPlacedOrder(res, status, order) {
+  return res.status(status).json({ success: true, message: 'Order placed successfully.', order });
 }
 
 async function prepareValidatedOrderItems(cartItems, session = null) {
+  const pairs = cartItems.reduce((sum, item) => sum + item.quantity, 0);
+  if (pairs > MAX_PAIRS_PER_ORDER) {
+    const err = new Error(
+      `One order can have up to ${MAX_PAIRS_PER_ORDER} pairs. Remove some from your bag first.`
+    );
+    err.statusCode = 400;
+    throw err;
+  }
+
   const snapshots = [];
 
   for (const item of cartItems) {
-    const query = Product.findById(item.product);
-    if (session) query.session(session);
-    const product = await query;
+    const product = await Product.findById(item.product)
+      .populate('category', CATEGORY_FIELDS)
+      .session(session);
 
-    if (!product || product.status !== 'active') {
+    if (!isOnSale(product)) {
       const err = new Error('One or more items in your bag are no longer available.');
       err.statusCode = 400;
       throw err;
@@ -123,7 +112,9 @@ async function prepareValidatedOrderItems(cartItems, session = null) {
  */
 export async function createOrder(req, res, next) {
   try {
-    const addressError = validateShippingAddress(req.body.shippingAddress);
+    const { address: shippingAddress, error: addressError } = readShippingAddress(
+      req.body.shippingAddress
+    );
     if (addressError) {
       return res.status(400).json({ success: false, message: addressError });
     }
@@ -135,7 +126,22 @@ export async function createOrder(req, res, next) {
 
     if (!ensureDatabaseConnected(res)) return;
 
-    const shippingAddress = buildSanitizedAddress(req.body.shippingAddress);
+    // Set when the reply to an earlier try was lost, so trying again finds that order
+    const checkoutId = cleanText(req.body.checkoutId).slice(0, 100) || undefined;
+    const alreadyPlaced = await findPlacedOrder(req.user._id, checkoutId);
+    if (alreadyPlaced) return sendPlacedOrder(res, 200, alreadyPlaced);
+
+    const recentOrders = await Order.countDocuments({
+      user: req.user._id,
+      createdAt: { $gte: new Date(Date.now() - 60 * 60 * 1000) },
+    });
+    if (recentOrders >= MAX_ORDERS_PER_HOUR) {
+      return res.status(429).json({
+        success: false,
+        message: 'You have placed many orders in the last hour. Please try again later.',
+      });
+    }
+
     const storeSettings = await getStoreSettings();
     let createdOrder = null;
 
@@ -182,6 +188,7 @@ export async function createOrder(req, res, next) {
           [
             {
               orderNumber: generateOrderNumber(),
+              checkoutId,
               user: req.user._id,
               items: snapshots,
               shippingAddress,
@@ -208,7 +215,9 @@ export async function createOrder(req, res, next) {
       // 2. Safe atomic fallback with compensating rollback for standalone MongoDB
       const cart = await Cart.findOne({ user: req.user._id });
       if (!cart || cart.items.length === 0) {
-        return res.status(400).json({ success: false, message: 'Your shopping bag is empty.' });
+        const err = new Error('Your shopping bag is empty.');
+        err.statusCode = 400;
+        throw err;
       }
 
       const snapshots = await prepareValidatedOrderItems(cart.items);
@@ -243,6 +252,7 @@ export async function createOrder(req, res, next) {
 
         createdOrder = await Order.create({
           orderNumber: generateOrderNumber(),
+          checkoutId,
           user: req.user._id,
           items: snapshots,
           shippingAddress,
@@ -273,12 +283,15 @@ export async function createOrder(req, res, next) {
       await session.endSession();
     }
 
-    res.status(201).json({
-      success: true,
-      message: 'Order placed successfully.',
-      order: createdOrder,
-    });
+    return sendPlacedOrder(res, 201, createdOrder);
   } catch (error) {
+    // The same checkout sent twice at once: the other request has just placed this order
+    const placed = await findPlacedOrder(req.user._id, req.body.checkoutId).catch(() => null);
+    if (placed) return sendPlacedOrder(res, 200, placed);
+    if (error.name === 'VersionError') {
+      error.statusCode = 409;
+      error.message = 'Your bag changed while you were ordering. Check it, then place your order.';
+    }
     next(error);
   }
 }
@@ -374,7 +387,7 @@ export async function cancelMyOrder(req, res, next) {
     const cancelled = await cancelOrderAndRestoreStock({
       orderId: existing._id,
       cancelledBy: 'customer',
-      reason: req.body?.reason || 'Cancelled by customer',
+      reason: cleanText(req.body.reason).slice(0, 300) || 'Cancelled by customer',
       allowedCurrentStatuses: CUSTOMER_CANCELLABLE_STATUSES,
     });
 
@@ -387,7 +400,7 @@ export async function cancelMyOrder(req, res, next) {
 
     res.status(200).json({
       success: true,
-      message: 'Order cancelled and stock restored.',
+      message: 'Order cancelled.',
       order: cancelled,
     });
   } catch (error) {
