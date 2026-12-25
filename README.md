@@ -216,4 +216,5 @@ With `server/.env` configured and both servers running:
   `CLIENT_URL` must match the browser's address exactly: include `https://` and no path.
 - On Vercel, set the project's Root Directory to `client/`. `client/vercel.json` serves `index.html` for page addresses such as `/shop`, so refreshing or opening them directly works.
 - The live shop is `https://stridepk.vercel.app` and its API runs on Render at `https://stride-api-ys8m.onrender.com/api`. Change settings on that existing Render service; don't create a second one.
+- `client/vercel.json` forwards `/api` on the shop's address to that Render API, so sign-in cookies belong to the shop's own address and Safari keeps them. For this to take effect, set `VITE_API_BASE_URL=/api` in Vercel and redeploy. If the Render address changes, update `client/vercel.json` too.
 - Build the frontend with `npm run build` in `client/` (`dist/`).
