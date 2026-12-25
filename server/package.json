@@ -9,7 +9,7 @@
     "dev": "nodemon server.js",
     "seed:seller": "node utils/seedSeller.js",
     "seed:mens": "node utils/seedMensCatalog.js",
-    "test": "node --test test/orderFlow.test.js"
+    "test": "node --test test/orderFlow.test.js test/thriftCatalog.test.js"
   },
   "keywords": [
     "stride",

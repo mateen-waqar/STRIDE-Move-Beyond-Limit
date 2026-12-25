@@ -37,12 +37,12 @@ export default function ShopPage() {
     if (selectedSize) params.size = selectedSize;
     if (selectedColor) params.color = selectedColor;
     if (inStockOnly) params.inStock = 'true';
-    if (selectedPrice === 'under-20k') params.maxPrice = 19999;
-    if (selectedPrice === '20k-26k') {
-      params.minPrice = 20000;
-      params.maxPrice = 26000;
+    if (selectedPrice === 'under-4k') params.maxPrice = 3999;
+    if (selectedPrice === '4k-6k') {
+      params.minPrice = 4000;
+      params.maxPrice = 6000;
     }
-    if (selectedPrice === 'above-26k') params.minPrice = 26001;
+    if (selectedPrice === 'above-6k') params.minPrice = 6001;
 
     fetchPublicProducts(params)
       .then((items) => {
