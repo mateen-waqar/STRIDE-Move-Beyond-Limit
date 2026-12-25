@@ -11,6 +11,7 @@ export default function SellerNewProductPage() {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
+  const [saveError, setSaveError] = useState('');
 
   useEffect(() => {
     fetchSellerCategories()
@@ -29,12 +30,12 @@ export default function SellerNewProductPage() {
 
   const handleSubmit = async (payload) => {
     setSubmitting(true);
-    setError('');
+    setSaveError('');
     try {
       await createProduct(payload);
       navigate('/seller/products', { replace: true });
     } catch (err) {
-      setError(err.response?.data?.message || 'Failed to create product.');
+      setSaveError(err.response?.data?.message || 'Failed to create product.');
     } finally {
       setSubmitting(false);
     }
@@ -61,6 +62,7 @@ export default function SellerNewProductPage() {
           categories={categories}
           onSubmit={handleSubmit}
           submitting={submitting}
+          error={saveError}
           submitLabel="Add product"
         />
       )}
