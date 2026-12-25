@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Plus, Trash2 } from 'lucide-react';
+import { ALL_SIZES } from '../../data/products.js';
+import { withPreviousStock } from '../../utils/stock.js';
 import Notice from '../ui/Notice.jsx';
 
 const DEFAULT_SIZES = [
@@ -10,11 +12,24 @@ const DEFAULT_SIZES = [
   { size: 'UK 10', stock: 6 },
 ];
 
+const scrollIntoView = (element) => element?.scrollIntoView({ block: 'nearest' });
+
+/** The first usual size not in the list yet, so adding a size never repeats one. */
+function nextSize(sizes) {
+  const used = sizes.map((s) => s.size.trim().toLowerCase());
+  return ALL_SIZES.find((size) => !used.includes(size.toLowerCase())) || '';
+}
+
+/**
+ * Product fields for adding and editing. `onSubmit(payload)` may return a product: the form then
+ * shows that product's stock, which is how a sale made during the edit reaches the seller.
+ */
 export default function ProductForm({
   initialData = null,
   categories = [],
   onSubmit,
   submitting = false,
+  error = '',
   submitLabel = 'Save product',
 }) {
   const [name, setName] = useState(initialData?.name || '');
@@ -38,6 +53,9 @@ export default function ProductForm({
     initialData?.sizes?.length ? initialData.sizes : DEFAULT_SIZES
   );
 
+  // Stock as last loaded, so the server can tell the seller's changes from sales
+  const [savedSizes, setSavedSizes] = useState(initialData?.sizes || []);
+
   const [upper, setUpper] = useState(initialData?.specifications?.upper || '');
   const [midsole, setMidsole] = useState(initialData?.specifications?.midsole || '');
   const [outsole, setOutsole] = useState(initialData?.specifications?.outsole || '');
@@ -46,7 +64,7 @@ export default function ProductForm({
 
   const [formError, setFormError] = useState('');
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setFormError('');
 
@@ -91,7 +109,7 @@ export default function ProductForm({
       return;
     }
 
-    onSubmit({
+    const latest = await onSubmit({
       name: name.trim(),
       subtitle: subtitle.trim(),
       description: description.trim(),
@@ -105,15 +123,17 @@ export default function ProductForm({
       featured,
       images: cleanImages,
       colors: cleanColors,
-      sizes: cleanSizes,
+      sizes: withPreviousStock(cleanSizes, savedSizes),
       specifications: { upper, midsole, outsole, weight, drop },
     });
+    if (latest) {
+      setSizes(latest.sizes);
+      setSavedSizes(latest.sizes);
+    }
   };
 
   return (
     <form onSubmit={handleSubmit} className="space-y-8">
-      {formError && <Notice>{formError}</Notice>}
-
       <div className="grid gap-8 lg:grid-cols-3">
         {/* Left Column */}
         <div className="space-y-6 lg:col-span-2">
@@ -267,7 +287,7 @@ export default function ProductForm({
                 <h2 className="panel-title">UK sizes and pairs</h2>
                 <button
                   type="button"
-                  onClick={() => setSizes((prev) => [...prev, { size: 'UK 11', stock: 0 }])}
+                  onClick={() => setSizes((prev) => [...prev, { size: nextSize(prev), stock: 0 }])}
                   className="inline-flex items-center gap-1 text-[15px] font-medium text-ink hover:underline"
                 >
                   <Plus className="h-3.5 w-3.5" /> Add a size
@@ -488,10 +508,16 @@ export default function ProductForm({
                 onChange={(e) => setFeatured(e.target.checked)}
                 className="h-4 w-4 accent-oxblood"
               />
-              Show on the home page
+              Show first in the shop
             </label>
           </section>
 
+          {/* Next to the button, because the top of this long form is out of view when saving */}
+          {(formError || error) && (
+            <div key={formError || error} ref={scrollIntoView}>
+              <Notice>{formError || error}</Notice>
+            </div>
+          )}
           <button type="submit" disabled={submitting} className="btn btn-primary w-full">
             {submitting ? 'Saving…' : submitLabel}
           </button>

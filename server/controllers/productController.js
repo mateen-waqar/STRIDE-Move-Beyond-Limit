@@ -4,6 +4,19 @@ import { ALLOWED_CATEGORY_SLUGS, isAllowedCategorySlug } from '../utils/allowedC
 import { ensureDatabaseConnected, isValidObjectId } from '../utils/dbCheck.js';
 import { escapeRegex } from '../utils/regex.js';
 import { slugify } from '../utils/slugify.js';
+import {
+  findDuplicateSize,
+  parsePreviousStock,
+  updateProductWithStock,
+} from '../utils/stockUpdate.js';
+
+const duplicateSizeMessage = (size) => `${size} is listed more than once. Keep one entry per size.`;
+
+/** Sends the current product with a stock conflict, so the form can show the latest numbers. */
+async function sendStockConflict(res, id, message) {
+  const product = await Product.findById(id).populate('category', 'name slug');
+  return res.status(409).json({ success: false, message, product });
+}
 
 function sanitizeProductPayload(body) {
   const images = Array.isArray(body.images)
@@ -25,6 +38,7 @@ function sanitizeProductPayload(body) {
         .map((s) => ({
           size: String(s?.size || '').trim(),
           stock: Number(s?.stock),
+          previousStock: parsePreviousStock(s?.previousStock),
         }))
         .filter((s) => s.size.length > 0)
     : [];
@@ -96,6 +110,10 @@ function validateProductFields(data) {
     if (Number.isNaN(s.stock) || s.stock < 0 || !Number.isInteger(s.stock)) {
       return `Stock for ${s.size} must be a non-negative whole number.`;
     }
+  }
+  const duplicateSize = findDuplicateSize(data.sizes);
+  if (duplicateSize) {
+    return duplicateSizeMessage(duplicateSize);
   }
   if (!data.sku) {
     return 'Product SKU is required.';
@@ -379,24 +397,29 @@ export async function updateProduct(req, res, next) {
       });
     }
 
-    Object.assign(existingProduct, payload);
-    if (existingProduct.isModified('name')) {
+    const { sizes, ...changes } = payload;
+    if (payload.name !== existingProduct.name) {
       const baseSlug = slugify(payload.name);
       const slugConflict = await Product.findOne({ _id: { $ne: id }, slug: baseSlug });
-      existingProduct.slug = slugConflict
+      changes.slug = slugConflict
         ? `${baseSlug}-${Date.now().toString().slice(-4)}`
         : baseSlug;
     }
 
-    await existingProduct.save();
-    const populated = await existingProduct.populate('category', 'name slug');
+    const product = await updateProductWithStock(id, sizes, changes);
+    if (!product) {
+      return res.status(404).json({ success: false, message: 'Product not found.' });
+    }
 
     res.status(200).json({
       success: true,
       message: 'Product updated successfully.',
-      product: populated,
+      product,
     });
   } catch (error) {
+    if (error.statusCode === 409) {
+      return sendStockConflict(res, req.params.id, error.message).catch(next);
+    }
     next(error);
   }
 }
@@ -458,17 +481,22 @@ export async function updateProductInventory(req, res, next) {
           message: `Stock for ${sizeLabel} must be a non-negative whole number.`,
         });
       }
-      sanitizedSizes.push({ size: sizeLabel, stock: stockNum });
+      sanitizedSizes.push({
+        size: sizeLabel,
+        stock: stockNum,
+        previousStock: parsePreviousStock(item?.previousStock),
+      });
+    }
+    const duplicateSize = findDuplicateSize(sanitizedSizes);
+    if (duplicateSize) {
+      return res
+        .status(400)
+        .json({ success: false, message: duplicateSizeMessage(duplicateSize) });
     }
 
     if (!ensureDatabaseConnected(res)) return;
 
-    const product = await Product.findByIdAndUpdate(
-      id,
-      { sizes: sanitizedSizes },
-      { returnDocument: 'after', runValidators: true }
-    ).populate('category', 'name slug');
-
+    const product = await updateProductWithStock(id, sanitizedSizes);
     if (!product) {
       return res.status(404).json({ success: false, message: 'Product not found.' });
     }
@@ -479,6 +507,9 @@ export async function updateProductInventory(req, res, next) {
       product,
     });
   } catch (error) {
+    if (error.statusCode === 409) {
+      return sendStockConflict(res, req.params.id, error.message).catch(next);
+    }
     next(error);
   }
 }

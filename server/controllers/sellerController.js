@@ -4,6 +4,7 @@ import Product from '../models/Product.js';
 import User from '../models/User.js';
 import { ensureDatabaseConnected, isValidObjectId } from '../utils/dbCheck.js';
 import { escapeRegex } from '../utils/regex.js';
+import { startOfStoreDay } from '../utils/analyticsRange.js';
 import { getStoreSettings } from '../utils/storeSettings.js';
 import {
   ALLOWED_STATUS_TRANSITIONS,
@@ -125,15 +126,12 @@ export async function getSellerOrders(req, res, next) {
     if (startDate || endDate) {
       filter.createdAt = {};
       if (startDate) {
-        const start = new Date(startDate);
-        if (!Number.isNaN(start.getTime())) filter.createdAt.$gte = start;
+        const start = startOfStoreDay(startDate);
+        if (start) filter.createdAt.$gte = start;
       }
       if (endDate) {
-        const end = new Date(endDate);
-        if (!Number.isNaN(end.getTime())) {
-          end.setHours(23, 59, 59, 999);
-          filter.createdAt.$lte = end;
-        }
+        const end = startOfStoreDay(endDate, 1);
+        if (end) filter.createdAt.$lt = end;
       }
     }
 
