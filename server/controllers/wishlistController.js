@@ -21,6 +21,39 @@ export async function getWishlist(req, res, next) {
   }
 }
 
+/**
+ * POST /api/wishlist/merge
+ * Adds a guest wishlist to the account wishlist at sign-in, without duplicates.
+ */
+export async function mergeGuestWishlist(req, res, next) {
+  try {
+    const { productIds } = req.body;
+    if (!Array.isArray(productIds)) {
+      return res.status(400).json({ success: false, message: 'productIds must be a list.' });
+    }
+
+    if (!ensureDatabaseConnected(res)) return;
+
+    const validIds = productIds.filter((id) => typeof id === 'string' && isValidObjectId(id));
+    const available = await Product.find({
+      _id: { $in: validIds },
+      status: 'active',
+      gender: 'Men',
+    }).distinct('_id');
+
+    await Wishlist.findOneAndUpdate(
+      { user: req.user._id },
+      { $addToSet: { products: { $each: available } } },
+      { upsert: true }
+    );
+
+    const products = await getPopulatedWishlist(req.user._id);
+    res.status(200).json({ success: true, products });
+  } catch (error) {
+    next(error);
+  }
+}
+
 export async function addToWishlist(req, res, next) {
   try {
     const { productId } = req.params;
