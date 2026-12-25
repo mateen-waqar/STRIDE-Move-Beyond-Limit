@@ -48,7 +48,8 @@ export default function PurchaseOptions({
   const handleAdd = async () => {
     if (!size) {
       setMessage('Choose your UK size first.');
-      sizesRef.current?.querySelector('button:not(:disabled)')?.focus();
+      sizesRef.current?.scrollIntoView({ block: 'center' });
+      sizesRef.current?.querySelector('button:not(:disabled)')?.focus({ preventScroll: true });
       return;
     }
     setMessage('');
@@ -117,8 +118,6 @@ export default function PurchaseOptions({
         </div>
       )}
 
-      {message && <Notice>{message}</Notice>}
-
       <div
         className={
           stickyOnMobile
@@ -126,6 +125,8 @@ export default function PurchaseOptions({
             : ''
         }
       >
+        {/* Inside the bar that stays on screen on phones, so the bar never covers it */}
+        {message && <Notice className="mb-3">{message}</Notice>}
         <div className="flex gap-2">
           <button
             type="button"

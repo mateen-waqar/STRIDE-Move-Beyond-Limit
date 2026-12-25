@@ -124,6 +124,7 @@ export default function ProductForm({
       images: cleanImages,
       colors: cleanColors,
       sizes: withPreviousStock(cleanSizes, savedSizes),
+      openedSizes: savedSizes.map((s) => s.size),
       specifications: { upper, midsole, outsole, weight, drop },
     });
     if (latest) {

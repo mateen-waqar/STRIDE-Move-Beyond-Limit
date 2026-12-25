@@ -1,6 +1,13 @@
 import mongoose from 'mongoose';
 import User from '../models/User.js';
-import { clearAuthCookie, generateToken, setAuthCookie } from '../utils/jwt.js';
+import {
+  clearAuthCookie,
+  generateToken,
+  getKnownDevice,
+  setAuthCookie,
+  setDeviceCookie,
+} from '../utils/jwt.js';
+import { clearLoginAttempts, countLoginAttempt } from '../utils/loginLimit.js';
 
 function formatUserResponse(user) {
   return {
@@ -68,6 +75,7 @@ export async function register(req, res, next) {
 
     const token = generateToken(user);
     setAuthCookie(res, token);
+    setDeviceCookie(res, normalizedEmail);
 
     return res.status(201).json({
       success: true,
@@ -110,6 +118,16 @@ export async function login(req, res, next) {
     if (!ensureDatabaseConnected(res)) return;
 
     const normalizedEmail = email.trim().toLowerCase();
+    const deviceId = getKnownDevice(req, normalizedEmail);
+    const waitMinutes = await countLoginAttempt(normalizedEmail, deviceId);
+    if (waitMinutes > 0) {
+      res.set('Retry-After', String(waitMinutes * 60));
+      return res.status(429).json({
+        success: false,
+        message: `Too many wrong passwords. Try again in ${waitMinutes} minute${waitMinutes === 1 ? '' : 's'}.`,
+      });
+    }
+
     const user = await User.findOne({ email: normalizedEmail }).select('+password');
 
     if (!user || !(await user.comparePassword(password))) {
@@ -119,8 +137,10 @@ export async function login(req, res, next) {
       });
     }
 
+    await clearLoginAttempts(normalizedEmail, deviceId);
     const token = generateToken(user);
     setAuthCookie(res, token);
+    if (!deviceId) setDeviceCookie(res, normalizedEmail);
 
     return res.status(200).json({
       success: true,

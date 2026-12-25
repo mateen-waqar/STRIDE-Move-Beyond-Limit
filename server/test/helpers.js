@@ -5,6 +5,7 @@ import Cart from '../models/Cart.js';
 import Category from '../models/Category.js';
 import Order from '../models/Order.js';
 import Product from '../models/Product.js';
+import LoginAttempt from '../models/LoginAttempt.js';
 import User from '../models/User.js';
 
 const PASSWORD = 'test-password';
@@ -32,7 +33,7 @@ export async function startTestStore({ replicaSet }) {
 
   try {
     await mongoose.connect(mongo.getUri('stride_test'));
-    await Promise.all([Cart, Category, Order, Product, User].map((m) => m.createIndexes()));
+    await Promise.all([Cart, Category, LoginAttempt, Order, Product, User].map((m) => m.createIndexes()));
 
     server = await new Promise((resolve, reject) => {
       const s = app.listen(0, '127.0.0.1', () => resolve(s));
@@ -48,25 +49,31 @@ export async function startTestStore({ replicaSet }) {
 
 /** Minimal HTTP client that keeps the sign-in cookie, like a browser would. */
 export function createClient(baseUrl) {
-  let cookie = '';
+  const cookies = new Map();
 
-  async function request(method, path, body) {
+  async function request(method, path, body, headers = {}) {
     const response = await fetch(`${baseUrl}/api${path}`, {
       method,
       headers: {
         ...(body !== undefined && { 'Content-Type': 'application/json' }),
-        ...(cookie && { Cookie: cookie }),
+        ...(cookies.size > 0 && {
+          Cookie: [...cookies].map(([name, value]) => `${name}=${value}`).join('; '),
+        }),
+        ...headers,
       },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
     const [setCookie] = response.headers.getSetCookie();
-    if (setCookie) cookie = setCookie.split(';')[0];
+    for (const line of response.headers.getSetCookie()) {
+      const [, name, value] = line.match(/^([^=]+)=([^;]*)/);
+      cookies.set(name, value);
+    }
     return { status: response.status, body: await response.json(), setCookie };
   }
 
   return {
     get: (path) => request('GET', path),
-    post: (path, body) => request('POST', path, body),
+    post: (path, body, headers) => request('POST', path, body, headers),
     put: (path, body) => request('PUT', path, body),
     patch: (path, body) => request('PATCH', path, body),
   };
