@@ -1,9 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { CONDITION_GUIDE } from '../data/products.js';
 import { fetchPublicProductById, fetchPublicProducts } from '../services/productService.js';
 import { formatPKR, handleImageFallback } from '../utils/formatters.js';
 import { productImage } from '../utils/images.js';
+import { tiltHandlers } from '../utils/tilt.js';
 import { useStorefront } from '../hooks/useStorefront.js';
 import ConditionScore from '../components/ConditionScore.jsx';
 import ProductGrid from '../components/ProductGrid.jsx';
@@ -14,20 +15,23 @@ function findGrade(score) {
   return CONDITION_GUIDE.find((row) => score >= Number(row.grade.split('–')[0]));
 }
 
-function Gallery({ product }) {
+function Gallery({ product, photoRef }) {
   const [activeIndex, setActiveIndex] = useState(0);
   const images = product.images || [];
 
   return (
     <div className="lg:sticky lg:top-24">
-      <div className="aspect-square overflow-hidden bg-photo">
-        <img
-          key={activeIndex}
-          {...productImage(images[activeIndex], '(min-width: 1024px) 55vw, 100vw')}
-          alt={product.name}
-          onError={handleImageFallback}
-          className="h-full w-full object-cover"
-        />
+      <div className="tilt" {...tiltHandlers}>
+        <div className="tilt-plane aspect-square overflow-hidden rounded-chip bg-photo">
+          <img
+            key={activeIndex}
+            ref={photoRef}
+            {...productImage(images[activeIndex], '(min-width: 1024px) 55vw, 100vw')}
+            alt={product.name}
+            onError={handleImageFallback}
+            className="h-full w-full object-cover"
+          />
+        </div>
       </div>
       {images.length > 1 && (
         <div className="mt-2 grid grid-cols-5 gap-2">
@@ -38,7 +42,7 @@ function Gallery({ product }) {
               onClick={() => setActiveIndex(index)}
               aria-label={`Photo ${index + 1} of ${images.length}`}
               aria-pressed={activeIndex === index}
-              className="aspect-square overflow-hidden bg-photo outline-offset-[-4px] outline-ink aria-pressed:outline-4"
+              className="aspect-square overflow-hidden rounded-chip bg-photo outline-offset-[-4px] outline-ink aria-pressed:outline-4"
             >
               <img
                 {...productImage(image, '20vw')}
@@ -71,6 +75,7 @@ export default function ProductDetailPage() {
   const { id } = useParams();
   const [result, setResult] = useState({ id: null, product: null, error: '' });
   const [related, setRelated] = useState([]);
+  const photoRef = useRef(null);
 
   useEffect(() => {
     let active = true;
@@ -123,7 +128,12 @@ export default function ProductDetailPage() {
   if (!product) {
     return (
       <div className="shell py-12">
-        <EmptyState title="This pair isn't available" text={error} to="/shop" action="See all shoes" />
+        <EmptyState
+          title="This pair isn't available"
+          text={error}
+          to="/shop"
+          action="See all shoes"
+        />
       </div>
     );
   }
@@ -153,14 +163,14 @@ export default function ProductDetailPage() {
 
         <div className="grid gap-x-12 gap-y-8 lg:grid-cols-[1.2fr_1fr] xl:gap-x-16">
           <div>
-            <Gallery key={product._id} product={product} />
+            <Gallery key={product._id} product={product} photoRef={photoRef} />
           </div>
 
           <div className="min-w-0">
-            <h1 className="display text-3xl break-words sm:text-[2.5rem]">{product.name}</h1>
+            <h1 className="display text-5xl break-words sm:text-[4rem]">{product.name}</h1>
             {product.subtitle && <p className="mt-2 text-lg text-body">{product.subtitle}</p>}
 
-            <p className="figure mt-5 text-[2.75rem]">
+            <p className="figure mt-4 text-[3.25rem]">
               {formatPKR(product.price)}
               {product.compareAtPrice > product.price && (
                 <s className="ml-3 text-2xl font-medium text-body">
@@ -172,7 +182,7 @@ export default function ProductDetailPage() {
 
             {grade && (
               <div className="my-6 flex items-center gap-4 border-y border-line py-4">
-                <ConditionScore value={product.condition} className="px-2.5 py-2 text-3xl" />
+                <ConditionScore value={product.condition} className="px-3 py-2.5 text-4xl" />
                 <p>
                   <span className="block font-bold">{grade.title}</span>
                   <span className="text-body">{grade.text}</span>
@@ -180,7 +190,13 @@ export default function ProductDetailPage() {
               </div>
             )}
 
-            <PurchaseOptions key={product._id} product={product} showQuantity stickyOnMobile />
+            <PurchaseOptions
+              key={product._id}
+              product={product}
+              photoRef={photoRef}
+              showQuantity
+              stickyOnMobile
+            />
             <DeliveryNote />
 
             <section className="mt-8 border-t border-line pt-6">
@@ -207,9 +223,11 @@ export default function ProductDetailPage() {
       </div>
 
       {related.length > 0 && (
-        <section className="border-t-2 border-ink">
+        <section className="border-t border-line">
           <div className="shell py-14 lg:py-20">
-            <h2 className="display mb-8 text-[1.75rem] sm:text-4xl">More {category?.toLowerCase()}</h2>
+            <h2 className="display mb-8 text-[2.75rem] sm:text-6xl">
+              More {category?.toLowerCase()}
+            </h2>
             <ProductGrid products={related} />
           </div>
         </section>

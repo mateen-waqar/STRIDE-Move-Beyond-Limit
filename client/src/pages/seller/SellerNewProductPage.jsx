@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import { createProduct, fetchSellerCategories } from '../../services/sellerService.js';
 import ProductForm from '../../components/seller/ProductForm.jsx';
+import Notice from '../../components/ui/Notice.jsx';
 
 export default function SellerNewProductPage() {
   const navigate = useNavigate();
@@ -43,35 +44,24 @@ export default function SellerNewProductPage() {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <Link
-            to="/seller/products"
-            className="inline-flex items-center gap-1.5 text-xs text-neutral-500 hover:text-neutral-950"
-          >
+          <Link to="/seller/products" className="link inline-flex min-h-11 items-center gap-2">
             <ArrowLeft className="h-3.5 w-3.5" />
-            Back to Products
+            All products
           </Link>
-          <h1 className="mt-2 text-2xl font-semibold tracking-tight text-neutral-950">
-            Add New Product
-          </h1>
+          <h1 className="display text-[2.75rem] sm:text-[3.25rem]">Add a product</h1>
         </div>
       </div>
 
-      {error && (
-        <div className="border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">
-          {error}
-        </div>
-      )}
+      {error && <Notice>{error}</Notice>}
 
       {loading ? (
-        <div className="border border-neutral-200 bg-white p-12 text-center text-xs text-neutral-500 uppercase">
-          Loading form...
-        </div>
+        <div className="panel p-12 text-center text-[15px] text-body">Loading form…</div>
       ) : (
         <ProductForm
           categories={categories}
           onSubmit={handleSubmit}
           submitting={submitting}
-          submitLabel="Create Product"
+          submitLabel="Add product"
         />
       )}
     </div>

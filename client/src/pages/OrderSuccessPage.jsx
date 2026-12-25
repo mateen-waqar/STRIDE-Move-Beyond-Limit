@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { CheckCircle2 } from 'lucide-react';
 import { fetchMyOrderByIdApi } from '../services/orderService.js';
 import { formatPKR } from '../utils/formatters.js';
+import ShoeScene from '../components/ShoeScene.jsx';
+import EmptyState from '../components/ui/EmptyState.jsx';
 
 export default function OrderSuccessPage() {
   const { id } = useParams();
@@ -13,81 +14,60 @@ export default function OrderSuccessPage() {
   useEffect(() => {
     fetchMyOrderByIdApi(id)
       .then(setOrder)
-      .catch((err) => setError(err.response?.data?.message || 'Unable to load order confirmation.'))
+      .catch((err) => setError(err.response?.data?.message || 'We could not load this order.'))
       .finally(() => setLoading(false));
   }, [id]);
 
   if (loading) {
     return (
-      <div className="py-24 text-center text-xs tracking-[0.2em] text-neutral-500 uppercase">
-        Loading confirmation...
-      </div>
+      <p role="status" className="shell py-20">
+        Loading your order…
+      </p>
     );
   }
 
   if (error || !order) {
     return (
-      <div className="mx-auto max-w-lg px-4 py-24 text-center">
-        <p className="text-sm font-semibold text-red-700">{error || 'Order not found.'}</p>
-        <Link
+      <div className="shell py-12">
+        <EmptyState
+          title="We can't show this order"
+          text={error || 'Order not found.'}
           to="/orders"
-          className="mt-6 inline-block bg-neutral-950 px-6 py-3 text-xs font-semibold text-white uppercase"
-        >
-          View My Orders
-        </Link>
+          action="See your orders"
+        />
       </div>
     );
   }
 
   return (
-    <div className="bg-white py-16 sm:py-24">
-      <div className="mx-auto max-w-2xl px-4 sm:px-6">
-        <div className="border border-neutral-200 bg-neutral-50 p-8 sm:p-10">
-          <CheckCircle2 className="h-10 w-10 text-emerald-600" />
-          <p className="mt-4 text-[11px] font-semibold tracking-[0.22em] text-neutral-500 uppercase">
-            Order Confirmed
-          </p>
-          <h1 className="mt-2 text-3xl font-semibold tracking-tight text-neutral-950">
-            Thank you for your order.
-          </h1>
-          <p className="mt-2 text-sm text-neutral-600">
-            Order <span className="font-mono font-semibold text-neutral-950">{order.orderNumber}</span>{' '}
-            has been placed via Cash on Delivery (COD).
-          </p>
-
-          <dl className="mt-8 space-y-2 border-t border-neutral-200 pt-6 text-sm">
-            <div className="flex justify-between">
-              <dt className="text-neutral-500">Items</dt>
-              <dd className="font-medium text-neutral-950">
-                {order.items.reduce((sum, i) => sum + i.quantity, 0)} pair(s)
-              </dd>
-            </div>
-            <div className="flex justify-between">
-              <dt className="text-neutral-500">Payment Method</dt>
-              <dd className="font-medium text-neutral-950">{order.paymentMethod}</dd>
-            </div>
-            <div className="flex justify-between text-base font-semibold text-neutral-950">
-              <dt>Grand Total</dt>
-              <dd>{formatPKR(order.total)}</dd>
-            </div>
-          </dl>
-
-          <div className="mt-8 flex flex-wrap gap-3">
-            <Link
-              to={`/orders/${order._id}`}
-              className="bg-neutral-950 px-6 py-3 text-xs font-semibold tracking-[0.16em] text-white uppercase hover:bg-neutral-800"
-            >
-              View Order Details
-            </Link>
-            <Link
-              to="/shop"
-              className="border border-neutral-300 bg-white px-6 py-3 text-xs font-semibold tracking-[0.16em] text-neutral-900 uppercase hover:border-neutral-950"
-            >
-              Continue Shopping
-            </Link>
-          </div>
+    <section className="relative flex flex-col overflow-hidden bg-ink text-white hero-wide:min-h-[clamp(40rem,50vw,48rem)]">
+      <ShoeScene
+        kind="hero"
+        only="boot"
+        size={Number.parseInt(order.items[0].size.replace(/\D+/, ''), 10) || undefined}
+        still="/stills/order-placed.webp"
+        className="relative h-[clamp(20rem,70vw,36rem)] hero-wide:absolute hero-wide:inset-0 hero-wide:h-auto"
+      />
+      <div className="pointer-events-none relative px-[clamp(1rem,4vw,3.5rem)] pt-6 pb-12 hero-wide:pt-[clamp(1.75rem,4vw,3.75rem)] [&_a]:pointer-events-auto">
+        <h1 className="display text-[min(15.6vw,6rem)] hero-wide:text-[clamp(3rem,7.4vw,7.5rem)]">
+          Order placed
+        </h1>
+        <p className="mt-5 max-w-[36ch] text-xl leading-snug text-[#d9d5cf]">
+          Keep {formatPKR(order.total)} in cash ready for delivery. Your order number is{' '}
+          <strong className="font-semibold whitespace-nowrap text-white">
+            {order.orderNumber}
+          </strong>
+          .
+        </p>
+        <div className="mt-8 flex flex-wrap gap-2.5">
+          <Link to={`/orders/${order._id}`} className="btn btn-primary min-h-14 px-6 text-lg">
+            Track this order
+          </Link>
+          <Link to="/shop" className="btn min-h-14 px-6 text-lg">
+            Keep shopping
+          </Link>
         </div>
       </div>
-    </div>
+    </section>
   );
 }

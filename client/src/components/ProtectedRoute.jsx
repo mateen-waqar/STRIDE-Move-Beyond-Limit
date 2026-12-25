@@ -7,11 +7,9 @@ export default function ProtectedRoute({ children, allowedRoles, redirectTo = '/
 
   if (loading) {
     return (
-      <div className="flex min-h-[60vh] items-center justify-center bg-white">
-        <p className="text-xs font-medium tracking-[0.2em] text-neutral-500 uppercase">
-          Verifying session...
-        </p>
-      </div>
+      <p role="status" className="shell py-20">
+        Checking your account…
+      </p>
     );
   }
 

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Plus, Trash2 } from 'lucide-react';
+import Notice from '../ui/Notice.jsx';
 
 const DEFAULT_SIZES = [
   { size: 'UK 7', stock: 10 },
@@ -14,7 +15,7 @@ export default function ProductForm({
   categories = [],
   onSubmit,
   submitting = false,
-  submitLabel = 'Save Product',
+  submitLabel = 'Save product',
 }) {
   const [name, setName] = useState(initialData?.name || '');
   const [subtitle, setSubtitle] = useState(initialData?.subtitle || '');
@@ -29,13 +30,9 @@ export default function ProductForm({
   const [status, setStatus] = useState(initialData?.status || 'active');
   const [featured, setFeatured] = useState(Boolean(initialData?.featured));
 
-  const [images, setImages] = useState(
-    initialData?.images?.length ? initialData.images : ['']
-  );
+  const [images, setImages] = useState(initialData?.images?.length ? initialData.images : ['']);
   const [colors, setColors] = useState(
-    initialData?.colors?.length
-      ? initialData.colors
-      : [{ name: 'Obsidian Black', hex: '#171717' }]
+    initialData?.colors?.length ? initialData.colors : [{ name: 'Black', hex: '#171717' }]
   );
   const [sizes, setSizes] = useState(
     initialData?.sizes?.length ? initialData.sizes : DEFAULT_SIZES
@@ -115,68 +112,69 @@ export default function ProductForm({
 
   return (
     <form onSubmit={handleSubmit} className="space-y-8">
-      {formError && (
-        <div className="border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">
-          {formError}
-        </div>
-      )}
+      {formError && <Notice>{formError}</Notice>}
 
       <div className="grid gap-8 lg:grid-cols-3">
         {/* Left Column */}
         <div className="space-y-6 lg:col-span-2">
-          <section className="space-y-4 border border-neutral-200 bg-white p-6">
-            <h2 className="text-xs font-semibold tracking-[0.16em] text-neutral-950 uppercase">
-              Basic Information
-            </h2>
+          <section className="space-y-4 panel p-6">
+            <h2 className="panel-title">About the shoe</h2>
 
             <div>
-              <label className="block text-xs font-medium text-neutral-700">Product Name *</label>
+              <label htmlFor="product-product-name" className="label">
+                Name
+              </label>
               <input
+                id="product-product-name"
                 type="text"
                 required
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="STRIDE Apex Carbon 01"
-                className="mt-1.5 w-full border border-neutral-300 px-3.5 py-2.5 text-sm focus:border-neutral-950 focus:outline-none"
+                placeholder="Nike Air Max 90"
+                className="field"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-neutral-700">Subtitle</label>
+              <label htmlFor="product-subtitle" className="label">
+                Short line under the name
+              </label>
               <input
+                id="product-subtitle"
                 type="text"
                 value={subtitle}
                 onChange={(e) => setSubtitle(e.target.value)}
-                placeholder="Marathon Tempo Runner"
-                className="mt-1.5 w-full border border-neutral-300 px-3.5 py-2.5 text-sm focus:border-neutral-950 focus:outline-none"
+                placeholder="Everyday sneaker"
+                className="field"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-neutral-700">Description *</label>
+              <label htmlFor="product-description" className="label">
+                Description
+              </label>
               <textarea
+                id="product-description"
                 rows={4}
                 required
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                placeholder="Detailed footwear construction, cushioning, and use-case..."
-                className="mt-1.5 w-full border border-neutral-300 px-3.5 py-2.5 text-sm focus:border-neutral-950 focus:outline-none"
+                placeholder="Describe the shoe and any marks or wear"
+                className="field"
               />
             </div>
           </section>
 
           {/* Images */}
-          <section className="space-y-4 border border-neutral-200 bg-white p-6">
+          <section className="space-y-4 panel p-6">
             <div className="flex items-center justify-between">
-              <h2 className="text-xs font-semibold tracking-[0.16em] text-neutral-950 uppercase">
-                Product Image URLs *
-              </h2>
+              <h2 className="panel-title">Photos (web links)</h2>
               <button
                 type="button"
                 onClick={() => setImages((prev) => [...prev, ''])}
-                className="inline-flex items-center gap-1 text-xs font-medium text-neutral-900 hover:underline"
+                className="inline-flex items-center gap-1 text-[15px] font-medium text-ink hover:underline"
               >
-                <Plus className="h-3.5 w-3.5" /> Add URL
+                <Plus className="h-3.5 w-3.5" /> Add a photo
               </button>
             </div>
 
@@ -185,18 +183,20 @@ export default function ProductForm({
                 <div key={idx} className="flex items-center gap-3">
                   <input
                     type="url"
+                    aria-label={`Photo ${idx + 1}`}
                     value={url}
                     onChange={(e) =>
                       setImages((prev) => prev.map((u, i) => (i === idx ? e.target.value : u)))
                     }
                     placeholder="https://images.unsplash.com/..."
-                    className="flex-1 border border-neutral-300 px-3.5 py-2 text-xs focus:border-neutral-950 focus:outline-none"
+                    className="field flex-1"
                   />
                   {images.length > 1 && (
                     <button
                       type="button"
                       onClick={() => setImages((prev) => prev.filter((_, i) => i !== idx))}
-                      className="text-neutral-400 hover:text-red-600"
+                      aria-label="Remove photo"
+                      className="text-body hover:text-red-600"
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
@@ -207,18 +207,16 @@ export default function ProductForm({
           </section>
 
           {/* Colors & Sizes */}
-          <section className="space-y-6 border border-neutral-200 bg-white p-6">
+          <section className="space-y-6 panel p-6">
             <div>
               <div className="flex items-center justify-between">
-                <h2 className="text-xs font-semibold tracking-[0.16em] text-neutral-950 uppercase">
-                  Colors
-                </h2>
+                <h2 className="panel-title">Colours</h2>
                 <button
                   type="button"
                   onClick={() => setColors((prev) => [...prev, { name: '', hex: '#171717' }])}
-                  className="inline-flex items-center gap-1 text-xs font-medium text-neutral-900 hover:underline"
+                  className="inline-flex items-center gap-1 text-[15px] font-medium text-ink hover:underline"
                 >
-                  <Plus className="h-3.5 w-3.5" /> Add Color
+                  <Plus className="h-3.5 w-3.5" /> Add a colour
                 </button>
               </div>
               <div className="mt-3 space-y-2.5">
@@ -226,29 +224,36 @@ export default function ProductForm({
                   <div key={idx} className="flex items-center gap-3">
                     <input
                       type="color"
+                      aria-label={`Shade of colour ${idx + 1}`}
                       value={c.hex}
                       onChange={(e) =>
                         setColors((prev) =>
-                          prev.map((item, i) => (i === idx ? { ...item, hex: e.target.value } : item))
+                          prev.map((item, i) =>
+                            i === idx ? { ...item, hex: e.target.value } : item
+                          )
                         )
                       }
-                      className="h-9 w-12 cursor-pointer border border-neutral-300 bg-white p-0.5"
+                      className="h-9 w-12 cursor-pointer border border-line bg-white p-0.5"
                     />
                     <input
                       type="text"
                       value={c.name}
                       onChange={(e) =>
                         setColors((prev) =>
-                          prev.map((item, i) => (i === idx ? { ...item, name: e.target.value } : item))
+                          prev.map((item, i) =>
+                            i === idx ? { ...item, name: e.target.value } : item
+                          )
                         )
                       }
-                      placeholder="Color name (e.g. Obsidian Black)"
-                      className="flex-1 border border-neutral-300 px-3 py-2 text-xs focus:border-neutral-950 focus:outline-none"
+                      aria-label="Colour name"
+                      placeholder="Colour name, such as Black"
+                      className="field flex-1"
                     />
                     <button
                       type="button"
                       onClick={() => setColors((prev) => prev.filter((_, i) => i !== idx))}
-                      className="text-neutral-400 hover:text-red-600"
+                      aria-label="Remove colour"
+                      className="text-body hover:text-red-600"
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
@@ -257,36 +262,38 @@ export default function ProductForm({
               </div>
             </div>
 
-            <div className="border-t border-neutral-200 pt-6">
+            <div className="border-t border-line pt-6">
               <div className="flex items-center justify-between">
-                <h2 className="text-xs font-semibold tracking-[0.16em] text-neutral-950 uppercase">
-                  UK Sizes &amp; Stock *
-                </h2>
+                <h2 className="panel-title">UK sizes and pairs</h2>
                 <button
                   type="button"
                   onClick={() => setSizes((prev) => [...prev, { size: 'UK 11', stock: 0 }])}
-                  className="inline-flex items-center gap-1 text-xs font-medium text-neutral-900 hover:underline"
+                  className="inline-flex items-center gap-1 text-[15px] font-medium text-ink hover:underline"
                 >
-                  <Plus className="h-3.5 w-3.5" /> Add Size
+                  <Plus className="h-3.5 w-3.5" /> Add a size
                 </button>
               </div>
               <div className="mt-3 grid gap-3 sm:grid-cols-2">
                 {sizes.map((s, idx) => (
-                  <div key={idx} className="flex items-center gap-2 border border-neutral-200 p-2.5">
+                  <div key={idx} className="flex items-center gap-2 border border-line p-2.5">
                     <input
                       type="text"
                       value={s.size}
                       onChange={(e) =>
                         setSizes((prev) =>
-                          prev.map((item, i) => (i === idx ? { ...item, size: e.target.value } : item))
+                          prev.map((item, i) =>
+                            i === idx ? { ...item, size: e.target.value } : item
+                          )
                         )
                       }
+                      aria-label={`Size ${idx + 1}`}
                       placeholder="UK 8"
-                      className="w-24 border border-neutral-300 px-2.5 py-1.5 text-xs focus:border-neutral-950 focus:outline-none"
+                      className="field w-24"
                     />
                     <input
                       type="number"
                       min="0"
+                      aria-label={`Pairs in ${s.size}`}
                       value={s.stock}
                       onChange={(e) =>
                         setSizes((prev) =>
@@ -295,12 +302,13 @@ export default function ProductForm({
                           )
                         )
                       }
-                      className="w-24 border border-neutral-300 px-2.5 py-1.5 text-xs focus:border-neutral-950 focus:outline-none"
+                      className="field w-24"
                     />
                     <button
                       type="button"
                       onClick={() => setSizes((prev) => prev.filter((_, i) => i !== idx))}
-                      className="ml-auto text-neutral-400 hover:text-red-600"
+                      aria-label="Remove size"
+                      className="ml-auto text-body hover:text-red-600"
                     >
                       <Trash2 className="h-4 w-4" />
                     </button>
@@ -311,46 +319,49 @@ export default function ProductForm({
           </section>
 
           {/* Specifications */}
-          <section className="space-y-4 border border-neutral-200 bg-white p-6">
-            <h2 className="text-xs font-semibold tracking-[0.16em] text-neutral-950 uppercase">
-              Technical Specifications (Optional)
-            </h2>
+          <section className="space-y-4 panel p-6">
+            <h2 className="panel-title">Details (optional)</h2>
             <div className="grid gap-4 sm:grid-cols-2">
               <input
                 type="text"
                 value={upper}
                 onChange={(e) => setUpper(e.target.value)}
-                placeholder="Upper (e.g. Engineered Mono-Mesh)"
-                className="border border-neutral-300 px-3 py-2 text-xs focus:border-neutral-950 focus:outline-none"
+                aria-label="Upper"
+                placeholder="Upper, such as leather"
+                className="field"
               />
               <input
                 type="text"
                 value={midsole}
                 onChange={(e) => setMidsole(e.target.value)}
-                placeholder="Midsole (e.g. Nitrogen EVA)"
-                className="border border-neutral-300 px-3 py-2 text-xs focus:border-neutral-950 focus:outline-none"
+                aria-label="Midsole"
+                placeholder="Midsole, such as foam"
+                className="field"
               />
               <input
                 type="text"
                 value={outsole}
                 onChange={(e) => setOutsole(e.target.value)}
-                placeholder="Outsole (e.g. High-Abrasion Rubber)"
-                className="border border-neutral-300 px-3 py-2 text-xs focus:border-neutral-950 focus:outline-none"
+                aria-label="Sole"
+                placeholder="Sole, such as rubber"
+                className="field"
               />
               <div className="grid grid-cols-2 gap-2">
                 <input
                   type="text"
                   value={weight}
                   onChange={(e) => setWeight(e.target.value)}
-                  placeholder="Weight (218g)"
-                  className="border border-neutral-300 px-3 py-2 text-xs focus:border-neutral-950 focus:outline-none"
+                  aria-label="Weight"
+                  placeholder="Weight, 300g"
+                  className="field"
                 />
                 <input
                   type="text"
                   value={drop}
                   onChange={(e) => setDrop(e.target.value)}
-                  placeholder="Drop (8mm)"
-                  className="border border-neutral-300 px-3 py-2 text-xs focus:border-neutral-950 focus:outline-none"
+                  aria-label="Heel drop"
+                  placeholder="Heel drop, 8mm"
+                  className="field"
                 />
               </div>
             </div>
@@ -359,30 +370,28 @@ export default function ProductForm({
 
         {/* Right Column */}
         <div className="space-y-6">
-          <section className="space-y-4 border border-neutral-200 bg-white p-6">
-            <h2 className="text-xs font-semibold tracking-[0.16em] text-neutral-950 uppercase">
-              Pricing &amp; Inventory
-            </h2>
+          <section className="space-y-4 panel p-6">
+            <h2 className="panel-title">Price and condition</h2>
 
             <div>
-              <label className="block text-xs font-medium text-neutral-700">Price (PKR) *</label>
+              <label htmlFor="product-price" className="label">
+                Price (PKR)
+              </label>
               <input
+                id="product-price"
                 type="number"
                 min="0"
                 required
                 value={price}
                 onChange={(e) => setPrice(e.target.value)}
                 placeholder="24500"
-                className="mt-1.5 w-full border border-neutral-300 px-3.5 py-2.5 text-sm focus:border-neutral-950 focus:outline-none"
+                className="field"
               />
             </div>
 
             <div>
-              <label
-                htmlFor="product-condition"
-                className="block text-xs font-medium text-neutral-700"
-              >
-                Condition (out of 10) *
+              <label htmlFor="product-condition" className="label">
+                Condition (out of 10)
               </label>
               <input
                 id="product-condition"
@@ -393,56 +402,61 @@ export default function ProductForm({
                 required
                 value={condition}
                 onChange={(e) => setCondition(e.target.value)}
-                className="mt-1.5 w-full border border-neutral-300 px-3.5 py-2.5 text-sm focus:border-neutral-950 focus:outline-none"
+                className="field"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-neutral-700">
-                Compare-at Price (PKR)
+              <label htmlFor="product-compare-at-price" className="label">
+                Price when new (PKR)
               </label>
               <input
+                id="product-compare-at-price"
                 type="number"
                 min="0"
                 value={compareAtPrice}
                 onChange={(e) => setCompareAtPrice(e.target.value)}
                 placeholder="Optional"
-                className="mt-1.5 w-full border border-neutral-300 px-3.5 py-2.5 text-sm focus:border-neutral-950 focus:outline-none"
+                className="field"
               />
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-neutral-700">SKU *</label>
+              <label htmlFor="product-sku" className="label">
+                SKU
+              </label>
               <input
+                id="product-sku"
                 type="text"
                 required
                 value={sku}
                 onChange={(e) => setSku(e.target.value)}
                 placeholder="STR-APX-001"
-                className="mt-1.5 w-full border border-neutral-300 px-3.5 py-2.5 font-mono text-sm uppercase focus:border-neutral-950 focus:outline-none"
+                className="field uppercase"
               />
             </div>
           </section>
 
-          <section className="space-y-4 border border-neutral-200 bg-white p-6">
-            <h2 className="text-xs font-semibold tracking-[0.16em] text-neutral-950 uppercase">
-              Organization
-            </h2>
+          <section className="space-y-4 panel p-6">
+            <h2 className="panel-title">Where it shows</h2>
 
             <div>
               <div className="flex items-center justify-between">
-                <label className="block text-xs font-medium text-neutral-700">Category *</label>
-                <Link to="/seller/categories" className="text-[11px] text-neutral-500 underline">
+                <label htmlFor="product-category" className="label">
+                  Category
+                </label>
+                <Link to="/seller/categories" className="text-sm text-body underline">
                   Manage
                 </Link>
               </div>
               <select
+                id="product-category"
                 required
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
-                className="mt-1.5 w-full border border-neutral-300 bg-white px-3.5 py-2.5 text-sm focus:border-neutral-950 focus:outline-none"
+                className="field"
               >
-                <option value="">Select category...</option>
+                <option value="">Choose a category</option>
                 {categories.map((cat) => (
                   <option key={cat._id} value={cat._id}>
                     {cat.name}
@@ -452,35 +466,34 @@ export default function ProductForm({
             </div>
 
             <div>
-              <label className="block text-xs font-medium text-neutral-700">Status</label>
+              <label htmlFor="product-status" className="label">
+                Status
+              </label>
               <select
+                id="product-status"
                 value={status}
                 onChange={(e) => setStatus(e.target.value)}
-                className="mt-1.5 w-full border border-neutral-300 bg-white px-3.5 py-2.5 text-sm focus:border-neutral-950 focus:outline-none"
+                className="field"
               >
-                <option value="active">Active (Visible on Storefront)</option>
+                <option value="active">Active (on sale)</option>
                 <option value="draft">Draft (Hidden)</option>
                 <option value="archived">Archived</option>
               </select>
             </div>
 
-            <label className="flex cursor-pointer items-center gap-2.5 pt-2 text-xs font-medium text-neutral-800">
+            <label className="flex cursor-pointer items-center gap-2.5 pt-2 text-[15px] font-medium text-ink">
               <input
                 type="checkbox"
                 checked={featured}
                 onChange={(e) => setFeatured(e.target.checked)}
-                className="h-4 w-4 accent-neutral-950"
+                className="h-4 w-4 accent-oxblood"
               />
-              Featured on Storefront
+              Show on the home page
             </label>
           </section>
 
-          <button
-            type="submit"
-            disabled={submitting}
-            className="w-full bg-neutral-950 py-3.5 text-xs font-semibold tracking-[0.18em] text-white uppercase transition-colors hover:bg-neutral-800 disabled:opacity-50"
-          >
-            {submitting ? 'Saving...' : submitLabel}
+          <button type="submit" disabled={submitting} className="btn btn-primary w-full">
+            {submitting ? 'Saving…' : submitLabel}
           </button>
         </div>
       </div>

@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Edit2, Plus, Trash2 } from 'lucide-react';
 import {
   createCategory,
   deleteCategory,
   fetchSellerCategories,
   updateCategory,
 } from '../../services/sellerService.js';
+import Notice from '../../components/ui/Notice.jsx';
+import StatusBadge from '../../components/ui/StatusBadge.jsx';
 
 export default function SellerCategoriesPage() {
   const [categories, setCategories] = useState([]);
@@ -116,85 +117,54 @@ export default function SellerCategoriesPage() {
   return (
     <div className="space-y-6">
       <div>
-        <p className="text-[11px] font-semibold tracking-[0.2em] text-neutral-500 uppercase">
-          Catalog Taxonomy
-        </p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight text-neutral-950">Categories</h1>
+        <h1 className="display text-[2.75rem] sm:text-[3.25rem]">Categories</h1>
       </div>
 
-      {error && (
-        <div className="border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">
-          {error}
-        </div>
-      )}
-      {success && (
-        <div className="border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs text-emerald-800">
-          {success}
-        </div>
-      )}
+      {error && <Notice>{error}</Notice>}
+      {success && <Notice tone="success">{success}</Notice>}
 
       <div className="grid gap-8 lg:grid-cols-3">
         {/* Form */}
-        <form
-          onSubmit={handleSubmit}
-          className="h-fit space-y-4 border border-neutral-200 bg-white p-6"
-        >
-          <h2 className="text-xs font-semibold tracking-[0.16em] text-neutral-950 uppercase">
-            {editingId ? 'Edit Category' : 'Add Category'}
-          </h2>
+        <form onSubmit={handleSubmit} className="h-fit space-y-4 panel p-6">
+          <h2 className="panel-title">{editingId ? 'Edit category' : 'Add a category'}</h2>
 
           <div>
-            <label className="block text-xs font-medium text-neutral-700">
-              Name * (Sneakers, Boots, or Joggers)
-            </label>
+            <label className="label">Name (sneakers, boots or joggers)</label>
             <input
               type="text"
               required
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="Joggers"
-              className="mt-1.5 w-full border border-neutral-300 px-3 py-2 text-sm focus:border-neutral-950 focus:outline-none"
+              className="field"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-neutral-700">Description</label>
+            <label className="label">Description</label>
             <textarea
               rows={3}
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Optional description..."
-              className="mt-1.5 w-full border border-neutral-300 px-3 py-2 text-sm focus:border-neutral-950 focus:outline-none"
+              placeholder="Optional"
+              className="field"
             />
           </div>
 
           <div>
-            <label className="block text-xs font-medium text-neutral-700">Status</label>
-            <select
-              value={status}
-              onChange={(e) => setStatus(e.target.value)}
-              className="mt-1.5 w-full border border-neutral-300 bg-white px-3 py-2 text-sm focus:border-neutral-950 focus:outline-none"
-            >
+            <label className="label">Status</label>
+            <select value={status} onChange={(e) => setStatus(e.target.value)} className="field">
               <option value="active">Active</option>
               <option value="inactive">Inactive</option>
             </select>
           </div>
 
           <div className="flex items-center gap-2 pt-2">
-            <button
-              type="submit"
-              disabled={submitting}
-              className="inline-flex flex-1 items-center justify-center gap-1.5 bg-neutral-950 py-2.5 text-xs font-semibold tracking-[0.14em] text-white uppercase hover:bg-neutral-800 disabled:opacity-50"
-            >
-              <Plus className="h-3.5 w-3.5" />
-              {editingId ? 'Update' : 'Create'}
+            <button type="submit" disabled={submitting} className="btn btn-primary flex-1">
+              {editingId ? 'Save changes' : 'Add category'}
             </button>
             {editingId && (
-              <button
-                type="button"
-                onClick={resetForm}
-                className="border border-neutral-300 px-4 py-2.5 text-xs font-medium text-neutral-700 hover:border-neutral-950"
-              >
+              <button type="button" onClick={resetForm} className="btn">
                 Cancel
               </button>
             )}
@@ -202,59 +172,43 @@ export default function SellerCategoriesPage() {
         </form>
 
         {/* Table */}
-        <div className="overflow-x-auto border border-neutral-200 bg-white lg:col-span-2">
+        <div className="overflow-x-auto panel lg:col-span-2">
           {loading ? (
-            <div className="p-12 text-center text-xs text-neutral-500 uppercase">
-              Loading categories...
-            </div>
+            <div className="p-12 text-center text-[15px] text-body">Loading categories…</div>
           ) : categories.length === 0 ? (
-            <div className="p-12 text-center text-xs text-neutral-500">
-              No categories yet. Create your first footwear category on the left.
-            </div>
+            <div className="p-12 text-center text-[15px] text-body">No categories yet.</div>
           ) : (
-            <table className="w-full text-left text-xs">
-              <thead className="border-b border-neutral-200 bg-neutral-50 text-[11px] font-semibold tracking-[0.12em] text-neutral-500 uppercase">
+            <table className="data-table">
+              <thead>
                 <tr>
-                  <th className="px-5 py-3.5">Name</th>
-                  <th className="px-5 py-3.5">Slug</th>
-                  <th className="px-5 py-3.5">Products</th>
-                  <th className="px-5 py-3.5">Status</th>
-                  <th className="px-5 py-3.5 text-right">Actions</th>
+                  <th>Name</th>
+                  <th>Web address</th>
+                  <th>Products</th>
+                  <th>Status</th>
+                  <th>
+                    <span className="sr-only">Actions</span>
+                  </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-neutral-100">
+              <tbody>
                 {categories.map((cat) => (
                   <tr key={cat._id}>
-                    <td className="px-5 py-4 font-medium text-neutral-950">{cat.name}</td>
-                    <td className="px-5 py-4 font-mono text-neutral-500">{cat.slug}</td>
-                    <td className="px-5 py-4 text-neutral-700">{cat.productCount ?? 0}</td>
-                    <td className="px-5 py-4">
-                      <span
-                        className={`inline-block px-2 py-0.5 text-[10px] font-semibold uppercase ${
-                          cat.status === 'active'
-                            ? 'bg-emerald-50 text-emerald-700'
-                            : 'bg-neutral-100 text-neutral-600'
-                        }`}
-                      >
-                        {cat.status}
-                      </span>
+                    <td className="font-medium text-ink">{cat.name}</td>
+                    <td className="text-body">{cat.slug}</td>
+                    <td className="text-body">{cat.productCount ?? 0}</td>
+                    <td>
+                      <StatusBadge status={cat.status} />
                     </td>
-                    <td className="px-5 py-4 text-right">
+                    <td className="text-right">
                       <div className="inline-flex items-center gap-2">
-                        <button
-                          type="button"
-                          onClick={() => startEdit(cat)}
-                          className="inline-flex items-center gap-1 border border-neutral-300 px-2.5 py-1 text-[11px] font-medium text-neutral-900 hover:border-neutral-950"
-                        >
-                          <Edit2 className="h-3 w-3" />
+                        <button type="button" onClick={() => startEdit(cat)} className="btn btn-sm">
                           Edit
                         </button>
                         <button
                           type="button"
                           onClick={() => handleDelete(cat)}
-                          className="inline-flex items-center gap-1 border border-red-200 px-2.5 py-1 text-[11px] font-medium text-red-700 hover:bg-red-50"
+                          className="btn btn-danger btn-sm"
                         >
-                          <Trash2 className="h-3 w-3" />
                           Delete
                         </button>
                       </div>

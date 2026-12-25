@@ -1,13 +1,8 @@
-import {
-  ALL_SIZES,
-  COLOR_FILTERS,
-  MENS_CATEGORIES,
-  PRICE_RANGES,
-} from '../data/products.js';
+import { ALL_SIZES, COLOR_FILTERS, MENS_CATEGORIES, PRICE_RANGES } from '../data/products.js';
 
 function FilterGroup({ title, children }) {
   return (
-    <fieldset className="border-t border-line pt-5">
+    <fieldset className="border-line not-first:border-t not-first:pt-5">
       <legend className="float-left mb-3 w-full font-bold">{title}</legend>
       <div className="clear-both">{children}</div>
     </fieldset>
@@ -30,7 +25,7 @@ export default function FilterSidebar({ categories = [], filters, onChange }) {
               aria-label={size}
               aria-pressed={filters.size === size}
               onClick={() => toggle('size', size)}
-              className="option figure px-1 text-xl"
+              className="option figure px-1 text-[1.375rem]"
             >
               {size.replace('UK ', '')}
             </button>

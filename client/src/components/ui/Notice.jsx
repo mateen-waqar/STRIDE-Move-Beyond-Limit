@@ -11,7 +11,7 @@ export default function Notice({ tone = 'error', onRetry, className = '', childr
   return (
     <div
       role={role}
-      className={`flex flex-wrap items-center gap-x-4 gap-y-3 border px-4 py-3 text-[15px] ${box} ${className}`}
+      className={`flex flex-wrap items-center gap-x-4 gap-y-3 rounded-chip border px-4 py-3 text-[15px] ${box} ${className}`}
     >
       <span className="flex min-w-0 flex-1 items-start gap-2.5">
         <Icon className="mt-0.5 h-5 w-5 shrink-0" aria-hidden="true" />

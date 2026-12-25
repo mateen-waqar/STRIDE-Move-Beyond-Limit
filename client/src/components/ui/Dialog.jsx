@@ -30,7 +30,7 @@ export default function Dialog({ label, onClose, className = '', children }) {
       onMouseDown={(e) => {
         if (e.target === ref.current) onClose();
       }}
-      className={`max-h-none max-w-none bg-white text-ink ${className}`}
+      className={`max-h-none max-w-none rounded-chip bg-white text-ink ${className}`}
     >
       <button
         type="button"
