@@ -8,7 +8,8 @@
     "start": "node server.js",
     "dev": "nodemon server.js",
     "seed:seller": "node utils/seedSeller.js",
-    "seed:mens": "node utils/seedMensCatalog.js"
+    "seed:mens": "node utils/seedMensCatalog.js",
+    "test": "node --test test/orderFlow.test.js"
   },
   "keywords": [
     "stride",
@@ -28,6 +29,7 @@
     "mongoose": "^9.13.6"
   },
   "devDependencies": {
+    "mongodb-memory-server-core": "^12.1.0",
     "nodemon": "^3.1.14"
   }
 }

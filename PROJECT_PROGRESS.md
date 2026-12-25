@@ -41,4 +41,5 @@
 
 ## 4. Known Limitations & Remaining Setup
 
+- **Automated order flow tests:** `npm test` in `server/` covers accounts, COD checkout, stock, seller status updates and cancellation against a temporary MongoDB. It does not replace the Atlas check below.
 - **Live MongoDB Atlas Testing Pending:** `server/.env` and `client/.env` do not exist in the workspace yet. Live database tests (seller seeding, product CRUD, customer auth, cart/wishlist persistence, COD checkout, stock deduction, and cancellation stock restoration) must be executed after creating `server/.env` with your `MONGODB_URI`, `JWT_SECRET`, `SELLER_EMAIL`, and `SELLER_PASSWORD`.

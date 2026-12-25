@@ -38,7 +38,7 @@ export async function addToWishlist(req, res, next) {
     await Wishlist.findOneAndUpdate(
       { user: req.user._id },
       { $addToSet: { products: product._id } },
-      { upsert: true, new: true }
+      { upsert: true, returnDocument: 'after' }
     );
 
     const products = await getPopulatedWishlist(req.user._id);
