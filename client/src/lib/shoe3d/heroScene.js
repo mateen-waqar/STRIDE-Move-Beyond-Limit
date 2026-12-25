@@ -10,8 +10,10 @@ import { clamp, damp, easeIn, easeOut } from './math.js';
 import { createShoe, SHOES } from './models.js';
 import { createStudio, onDrag } from './studio.js';
 
-const SECONDS_PER_SHOE = 6.4;
-const EXIT_SECONDS = 0.75;
+const SECONDS_PER_SHOE = 4.2;
+const EXIT_SECONDS = 0.45;
+const ENTRY_SECONDS = 1.05;
+const NUMBER_SECONDS = 0.7;
 const NUMBER_SIZE = 5.3;
 const OXBLOOD = '#7b2d26';
 /** Size painted behind each shoe until the shopper picks one. */
@@ -51,6 +53,7 @@ export async function createHeroScene(canvas, { only, size: fixedSize = 0, onCha
     holder.scale.setScalar(1.2);
     holder.visible = false;
     scene.add(holder);
+    studio.preload(mesh.material.map);
     shoes[index] = { holder, turn };
   };
   try {
@@ -87,6 +90,10 @@ export async function createHeroScene(canvas, { only, size: fixedSize = 0, onCha
     material.alphaMap = textures[size];
     material.needsUpdate = true;
   };
+  for (const shown of SHOWN_SIZES) {
+    textures[shown] = numberTexture(String(shown));
+    studio.preload(textures[shown]);
+  }
   const newNumber = createNumber();
   const oldNumber = createNumber();
 
@@ -135,8 +142,8 @@ export async function createHeroScene(canvas, { only, size: fixedSize = 0, onCha
   });
 
   const poseCurrent = ({ holder, turn }, age) => {
-    const delay = previous < 0 ? 0.1 : 0.4;
-    const away = studio.isStill() ? 0 : 1 - easeOut((age - delay) / 1.7);
+    const delay = previous < 0 ? 0.1 : 0.15;
+    const away = studio.isStill() ? 0 : 1 - easeOut((age - delay) / ENTRY_SECONDS);
     holder.position.set(
       0.7 * away,
       -6.2 * away + Math.sin(time * 0.9) * 0.09 + scroll * 0.5,
@@ -145,7 +152,7 @@ export async function createHeroScene(canvas, { only, size: fixedSize = 0, onCha
     holder.rotation.x = 0.2 + lean.y * 0.12 - 0.5 * away;
     holder.rotation.z = 0.3 + 0.9 * away + Math.sin(time * 0.7) * 0.025;
     turn.rotation.y =
-      -0.62 + Math.min(age, 40) * 0.13 - 7.6 * away + spin + whirl + lean.x * 0.28 + scroll * 2.6;
+      -0.62 + Math.min(age, 40) * 0.13 - 5.6 * away + spin + whirl + lean.x * 0.28 + scroll * 2.6;
   };
 
   const poseLeaving = ({ holder, turn }, age, dt) => {
@@ -179,7 +186,7 @@ export async function createHeroScene(canvas, { only, size: fixedSize = 0, onCha
       else if (leaving) poseLeaving(shoe, age, dt);
     });
 
-    const arrived = studio.isStill() ? 1 : easeOut((time - sizeSince) / 1.1);
+    const arrived = studio.isStill() ? 1 : easeOut((time - sizeSince) / NUMBER_SECONDS);
     paintNumber(newNumber, size);
     paintNumber(oldNumber, previousSize);
     newNumber.position.y = numberY - 6 * (1 - arrived) - scroll * 1.7;

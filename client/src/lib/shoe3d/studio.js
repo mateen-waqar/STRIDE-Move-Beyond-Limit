@@ -121,6 +121,8 @@ export function createStudio(canvas, { fov, reach, environment, key }) {
       studio.onFrame(0);
       renderer.render(scene, camera);
     },
+    /** Sends a texture to the graphics card early, so its first use does not stutter. */
+    preload: (texture) => renderer.initTexture(texture),
     start,
     stop,
   };
@@ -157,7 +159,7 @@ export function createStudio(canvas, { fov, reach, environment, key }) {
     if (state.stopped || !state.onScreen || studio.isStill()) return;
     const elapsed = now - state.last;
     state.last = now;
-    studio.onFrame(Math.min(0.05, elapsed / 1000));
+    studio.onFrame(Math.min(0.1, elapsed / 1000));
     renderer.render(scene, camera);
     watchSpeed(elapsed);
     state.frame = requestAnimationFrame(loop);
