@@ -70,6 +70,13 @@ const productSchema = new mongoose.Schema(
       min: [0, 'Compare-at price cannot be negative'],
       default: null,
     },
+    // Wear of a pre-loved pair, out of 10. Products saved before this field existed read as 8.
+    condition: {
+      type: Number,
+      min: [1, 'Condition must be at least 1'],
+      max: [10, 'Condition cannot exceed 10'],
+      default: 8,
+    },
     category: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Category',
