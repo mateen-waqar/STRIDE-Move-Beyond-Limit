@@ -97,6 +97,8 @@ export default function SellerAnalyticsPage() {
         }`,
       },
     ];
+    // All figures share one size, small enough for the longest to fit its card
+    const longestValue = Math.max(...cards.map((card) => String(card.value).length));
 
     return (
       <div
@@ -107,7 +109,12 @@ export default function SellerAnalyticsPage() {
           {cards.map((card) => (
             <div key={card.label} className="panel @container p-6">
               <p className="font-semibold">{card.label}</p>
-              <p className="figure mt-2.5 text-[min(2.75rem,15.5cqi)] whitespace-nowrap">{card.value}</p>
+              <p
+                className="figure mt-2.5 whitespace-nowrap"
+                style={{ fontSize: `min(2.75rem, ${220 / longestValue}cqi)` }}
+              >
+                {card.value}
+              </p>
               <p className="mt-2 text-body">{card.sub}</p>
             </div>
           ))}

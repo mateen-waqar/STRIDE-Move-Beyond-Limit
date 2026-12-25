@@ -380,7 +380,7 @@ export async function cancelMyOrder(req, res, next) {
     if (!CUSTOMER_CANCELLABLE_STATUSES.includes(existing.orderStatus)) {
       return res.status(400).json({
         success: false,
-        message: `Orders in "${existing.orderStatus}" status cannot be cancelled by customer.`,
+        message: 'This order is already past the stage where it can be cancelled.',
       });
     }
 
