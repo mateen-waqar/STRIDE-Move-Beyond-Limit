@@ -13,7 +13,8 @@ import { notFound, errorHandler } from './middleware/errorMiddleware.js';
 
 const app = express();
 
-const allowedOrigin = process.env.CLIENT_URL || 'http://localhost:5173';
+// Browsers send the origin without a trailing slash, so one in CLIENT_URL would never match.
+const allowedOrigin = (process.env.CLIENT_URL?.trim() || 'http://localhost:5173').replace(/\/+$/, '');
 
 app.use(
   cors({
