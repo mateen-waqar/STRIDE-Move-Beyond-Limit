@@ -195,6 +195,13 @@ npm run dev
 
 ## 13. Testing Instructions
 
+### Order flow tests (`server/`)
+```bash
+cd server
+npm test
+```
+Runs sign-up, sign-in, COD checkout, stock, seller status updates and cancellation against a temporary local MongoDB (Node.js v20.19+). The first run downloads MongoDB, so it takes longer. The tests never read `server/.env` or connect to your real database.
+
 ```bash
 # Frontend lint & production build
 cd client

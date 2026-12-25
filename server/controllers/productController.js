@@ -463,7 +463,7 @@ export async function updateProductInventory(req, res, next) {
     const product = await Product.findByIdAndUpdate(
       id,
       { sizes: sanitizedSizes },
-      { new: true, runValidators: true }
+      { returnDocument: 'after', runValidators: true }
     ).populate('category', 'name slug');
 
     if (
