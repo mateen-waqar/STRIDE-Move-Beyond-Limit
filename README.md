@@ -133,7 +133,7 @@ JWT_SECRET=replace_with_a_long_random_secret_string
 JWT_EXPIRES_IN=7d
 CLIENT_URL=http://localhost:5173
 
-# One-time Seller Account Seeding
+# Seller sign-in, applied when the server starts
 SELLER_NAME=STRIDE Seller Admin
 SELLER_EMAIL=seller@stride.pk
 SELLER_PASSWORD=replace_with_strong_password
@@ -156,9 +156,18 @@ VITE_API_BASE_URL=http://localhost:5000/api
 
 ---
 
-## 10. Seller Account Seeding Instructions
+## 10. Seller Account Setup
 
-Public seller registration is intentionally disabled. Seed the seller account once from `server/`:
+Public seller registration is intentionally disabled. The server sets up the seller account from `SELLER_EMAIL` and `SELLER_PASSWORD` each time it starts:
+
+- If no account has that email, it creates the seller.
+- If you change `SELLER_PASSWORD`, the new password works after the next restart. Restarting without changing it leaves the account alone.
+- If a customer account already uses that email, nothing changes. Use a different email.
+- Changing `SELLER_EMAIL` adds a new seller and does not remove the old one.
+
+Enter the values without quotes. The password needs at least 6 characters, and spaces at either end are ignored. The server log has a `[Seller]` line that says what happened, without the email or password.
+
+To do the same without starting the server:
 
 ```bash
 cd server
