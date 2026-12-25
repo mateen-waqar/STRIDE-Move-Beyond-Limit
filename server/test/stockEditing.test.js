@@ -88,6 +88,63 @@ describe('a sale while the seller is editing', () => {
   });
 });
 
+describe('a size changed in another tab', () => {
+  const sizesOf = async (product) =>
+    (await Product.findById(product._id)).sizes.map((s) => [s.size, s.stock]);
+  const setSizes = (product, sizes) => Product.updateOne({ _id: product._id }, { $set: { sizes } });
+  const opened = [size('UK 8', 5), size('UK 9', 5)];
+  const loaded = [size('UK 8', 5, 5), size('UK 9', 7, 5)];
+  const openedSizes = ['UK 8', 'UK 9'];
+
+  it('is kept by the inventory page and the product form', async () => {
+    const product = await createProduct({ stock: 5 });
+    for (const save of [
+      () => seller.patch(`/seller/inventory/${product._id}`, { sizes: loaded }),
+      () => seller.put(`/products/${product._id}`, editForm(product, { sizes: loaded, openedSizes })),
+    ]) {
+      await setSizes(product, [...opened, size('UK 11', 3)]);
+      const res = await save();
+      assert.equal(res.status, 200, res.body.message);
+      assert.deepEqual(await sizesOf(product), [['UK 8', 5], ['UK 9', 7], ['UK 11', 3]]);
+    }
+  });
+
+  it('can still be removed in the product form', async () => {
+    const product = await createProduct({ stock: 5 });
+    const res = await seller.put(
+      `/products/${product._id}`,
+      editForm(product, { sizes: [size('UK 8', 5, 5)], openedSizes })
+    );
+    assert.equal(res.status, 200, res.body.message);
+    assert.deepEqual(await sizesOf(product), [['UK 8', 5]]);
+  });
+
+  it('does not come back after being removed', async () => {
+    const product = await createProduct({ stock: 5 });
+    const path = `/seller/inventory/${product._id}`;
+    await setSizes(product, [size('UK 8', 5)]);
+    const untouched = [size('UK 8', 6, 5), size('UK 9', 5, 5)];
+    assert.equal((await seller.patch(path, { sizes: untouched })).status, 200);
+    assert.deepEqual(await sizesOf(product), [['UK 8', 6]]);
+
+    const changed = await seller.patch(path, { sizes: loaded });
+    assert.equal(changed.status, 409);
+    assert.match(changed.body.message, /UK 9 was removed/);
+  });
+
+  it('is not overwritten when both tabs add the same size', async () => {
+    const product = await createProduct({ stock: 5 });
+    await setSizes(product, [...opened, size('UK 11', 3)]);
+    const sizes = [...loaded, size('uk 11', 1)];
+    const res = await seller.put(
+      `/products/${product._id}`,
+      editForm(product, { sizes, openedSizes })
+    );
+    assert.equal(res.status, 409);
+    assert.deepEqual((await sizesOf(product))[2], ['UK 11', 3]);
+  });
+});
+
 it('refuses the same size twice', async () => {
   const product = await createProduct();
   const sizes = [size('UK 8', 1), size('uk 8', 2)];

@@ -3,6 +3,7 @@ import Product from '../models/Product.js';
 import { ALLOWED_CATEGORY_SLUGS, isAllowedCategorySlug } from '../utils/allowedCategories.js';
 import { ensureDatabaseConnected, isValidObjectId } from '../utils/dbCheck.js';
 import { escapeRegex } from '../utils/regex.js';
+import { buildProductSearch } from '../utils/productSearch.js';
 import { slugify } from '../utils/slugify.js';
 import {
   findDuplicateSize,
@@ -187,9 +188,9 @@ export async function getPublicProducts(req, res, next) {
       }
     }
 
-    if (search?.trim()) {
-      const regex = new RegExp(escapeRegex(search.trim()), 'i');
-      filter.$or = [{ name: regex }, { subtitle: regex }, { description: regex }];
+    const searchFilters = buildProductSearch(search, allowedCats);
+    if (searchFilters.length > 0) {
+      filter.$and = searchFilters;
     }
 
     let sortOption = { featured: -1, createdAt: -1 };
@@ -406,7 +407,10 @@ export async function updateProduct(req, res, next) {
         : baseSlug;
     }
 
-    const product = await updateProductWithStock(id, sizes, changes);
+    const openedSizes = Array.isArray(req.body.openedSizes)
+      ? req.body.openedSizes.map((size) => String(size).trim())
+      : null;
+    const product = await updateProductWithStock(id, sizes, changes, { openedSizes });
     if (!product) {
       return res.status(404).json({ success: false, message: 'Product not found.' });
     }
@@ -496,7 +500,7 @@ export async function updateProductInventory(req, res, next) {
 
     if (!ensureDatabaseConnected(res)) return;
 
-    const product = await updateProductWithStock(id, sanitizedSizes);
+    const product = await updateProductWithStock(id, sanitizedSizes, {}, { keepUnlisted: true });
     if (!product) {
       return res.status(404).json({ success: false, message: 'Product not found.' });
     }
