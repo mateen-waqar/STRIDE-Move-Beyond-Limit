@@ -5,6 +5,7 @@ import { fetchPublicProducts } from '../services/productService.js';
 import { formatPKR } from '../utils/formatters.js';
 import { useStorefront } from '../hooks/useStorefront.js';
 import { useAuth } from '../hooks/useAuth.js';
+import Logo from './Logo.jsx';
 
 const NAV_LINKS = [
   { label: 'Home', to: '/' },
@@ -73,11 +74,8 @@ export default function Navbar() {
               {mobileOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
             </button>
 
-            <Link
-              to="/"
-              className="text-base font-bold tracking-[0.28em] text-neutral-950 uppercase"
-            >
-              STRIDE
+            <Link to="/">
+              <Logo tone="dark" />
             </Link>
           </div>
 
