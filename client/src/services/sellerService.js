@@ -1,9 +1,7 @@
 import api from './api.js';
 
-export async function fetchSellerDashboard(lowStockThreshold = 5) {
-  const response = await api.get('/seller/dashboard', {
-    params: { lowStockThreshold },
-  });
+export async function fetchSellerDashboard() {
+  const response = await api.get('/seller/dashboard');
   return response.data;
 }
 
@@ -74,5 +72,20 @@ export async function updateSellerOrderStatus(id, status, reason = '') {
 
 export async function fetchSellerCustomers(params = {}) {
   const response = await api.get('/seller/customers', { params });
+  return response.data;
+}
+
+export async function fetchSellerAnalytics(range) {
+  const response = await api.get('/seller/analytics', { params: { range } });
+  return response.data;
+}
+
+export async function fetchSellerSettings() {
+  const response = await api.get('/seller/settings');
+  return response.data.settings;
+}
+
+export async function updateSellerSettings(payload) {
+  const response = await api.put('/seller/settings', payload);
   return response.data;
 }

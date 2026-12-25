@@ -20,7 +20,7 @@ export default function SellerDashboardPage() {
 
   useEffect(() => {
     let active = true;
-    fetchSellerDashboard(5)
+    fetchSellerDashboard()
       .then((res) => {
         if (active) {
           setData(res);

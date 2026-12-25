@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { AlertCircle, ArrowRight, Check, RefreshCw } from 'lucide-react';
 import { COLLECTIONS, HERO_MEDIA } from '../data/products.js';
 import { fetchPublicProducts } from '../services/productService.js';
+import { subscribeToNewsletter } from '../services/storeService.js';
 import ProductCard from '../components/ProductCard.jsx';
 import QuickViewModal from '../components/QuickViewModal.jsx';
 
@@ -14,6 +15,8 @@ export default function HomePage() {
   const [quickViewProduct, setQuickViewProduct] = useState(null);
   const [email, setEmail] = useState('');
   const [subscribed, setSubscribed] = useState(false);
+  const [subscribing, setSubscribing] = useState(false);
+  const [subscribeError, setSubscribeError] = useState('');
 
   useEffect(() => {
     let active = true;
@@ -47,11 +50,22 @@ export default function HomePage() {
   const bestSellers = (featuredProducts.length > 0 ? featuredProducts : products).slice(0, 4);
   const newArrivals = products.slice(0, 4);
 
-  const handleSubscribe = (e) => {
+  const handleSubscribe = async (e) => {
     e.preventDefault();
     if (!email.trim()) return;
-    setSubscribed(true);
-    setEmail('');
+    setSubscribeError('');
+    setSubscribing(true);
+    try {
+      await subscribeToNewsletter(email.trim());
+      setSubscribed(true);
+      setEmail('');
+    } catch (err) {
+      setSubscribeError(
+        err.response?.data?.message || 'Unable to save your sign-up. Please try again.'
+      );
+    } finally {
+      setSubscribing(false);
+    }
   };
 
   return (
@@ -313,15 +327,22 @@ export default function HomePage() {
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 placeholder="Enter your email address"
+                aria-label="Email address"
                 className="flex-1 border border-neutral-300 px-4 py-3 text-sm text-neutral-950 placeholder:text-neutral-400 focus:border-neutral-950 focus:outline-none"
               />
               <button
                 type="submit"
-                className="bg-neutral-950 px-6 py-3 text-xs font-semibold tracking-[0.18em] text-white uppercase transition-colors hover:bg-neutral-800"
+                disabled={subscribing}
+                className="bg-neutral-950 px-6 py-3 text-xs font-semibold tracking-[0.18em] text-white uppercase transition-colors hover:bg-neutral-800 disabled:opacity-50"
               >
-                Subscribe
+                {subscribing ? 'Saving...' : 'Subscribe'}
               </button>
             </form>
+          )}
+          {subscribeError && (
+            <p role="alert" className="mt-3 text-xs text-red-700">
+              {subscribeError}
+            </p>
           )}
         </div>
       </section>
