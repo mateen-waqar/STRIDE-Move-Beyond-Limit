@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Check, Save } from 'lucide-react';
 import {
   fetchSellerProducts,
+  fetchSellerSettings,
   updateProductInventory,
 } from '../../services/sellerService.js';
 
@@ -27,6 +28,13 @@ export default function SellerInventoryPage() {
       })
       .finally(() => {
         if (active) setLoading(false);
+      });
+    fetchSellerSettings()
+      .then((settings) => {
+        if (active) setLowThreshold(settings.lowStockThreshold);
+      })
+      .catch(() => {
+        // Keep the default threshold if settings cannot be loaded
       });
     return () => {
       active = false;

@@ -26,7 +26,8 @@ import SellerInventoryPage from '../pages/seller/SellerInventoryPage.jsx';
 import SellerOrdersPage from '../pages/seller/SellerOrdersPage.jsx';
 import SellerOrderDetailPage from '../pages/seller/SellerOrderDetailPage.jsx';
 import SellerCustomersPage from '../pages/seller/SellerCustomersPage.jsx';
-import SellerPlaceholderPage from '../pages/seller/SellerPlaceholderPage.jsx';
+import SellerAnalyticsPage from '../pages/seller/SellerAnalyticsPage.jsx';
+import SellerSettingsPage from '../pages/seller/SellerSettingsPage.jsx';
 import NotFoundPage from '../pages/NotFoundPage.jsx';
 
 function ScrollToTop() {
@@ -113,26 +114,8 @@ export default function AppRoutes() {
           <Route path="orders" element={<SellerOrdersPage />} />
           <Route path="orders/:id" element={<SellerOrderDetailPage />} />
           <Route path="customers" element={<SellerCustomersPage />} />
-          <Route
-            path="analytics"
-            element={
-              <SellerPlaceholderPage
-                title="Analytics"
-                phase="Phase 6"
-                description="Revenue, conversion, and category performance charts using Recharts will be added in Phase 6."
-              />
-            }
-          />
-          <Route
-            path="settings"
-            element={
-              <SellerPlaceholderPage
-                title="Store Settings"
-                phase="Upcoming Phase"
-                description="Storefront shipping thresholds, currency, and notification preferences will be configurable here."
-              />
-            }
-          />
+          <Route path="analytics" element={<SellerAnalyticsPage />} />
+          <Route path="settings" element={<SellerSettingsPage />} />
         </Route>
       </Routes>
     </>

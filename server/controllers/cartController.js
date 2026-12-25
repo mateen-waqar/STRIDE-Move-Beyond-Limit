@@ -2,10 +2,11 @@ import Cart from '../models/Cart.js';
 import Product from '../models/Product.js';
 import { ensureDatabaseConnected, isValidObjectId } from '../utils/dbCheck.js';
 import { calculateShippingFee } from '../utils/pricing.js';
+import { getStoreSettings } from '../utils/storeSettings.js';
 
 const MAX_GUEST_ITEMS = 100;
 
-function formatCartPayload(cartDoc) {
+async function formatCartPayload(cartDoc) {
   const validItems = (cartDoc?.items || []).filter(
     (item) => item.product && item.product.status === 'active'
   );
@@ -29,7 +30,7 @@ function formatCartPayload(cartDoc) {
   });
 
   const subtotal = items.reduce((sum, item) => sum + item.lineTotal, 0);
-  const shippingFee = calculateShippingFee(subtotal);
+  const shippingFee = calculateShippingFee(subtotal, await getStoreSettings());
   const total = subtotal + shippingFee;
   const itemCount = items.reduce((sum, item) => sum + item.quantity, 0);
 
@@ -70,7 +71,7 @@ export async function getCart(req, res, next) {
     const cart = await getPopulatedCart(req.user._id);
     res.status(200).json({
       success: true,
-      cart: formatCartPayload(cart),
+      cart: await formatCartPayload(cart),
     });
   } catch (error) {
     next(error);
@@ -155,7 +156,7 @@ export async function addCartItem(req, res, next) {
     res.status(200).json({
       success: true,
       message: 'Added to shopping bag.',
-      cart: formatCartPayload(populated),
+      cart: await formatCartPayload(populated),
     });
   } catch (error) {
     next(error);
@@ -239,7 +240,7 @@ export async function mergeGuestCart(req, res, next) {
     const populated = await getPopulatedCart(req.user._id);
     res.status(200).json({
       success: true,
-      cart: formatCartPayload(populated),
+      cart: await formatCartPayload(populated),
       notices: [...notices],
     });
   } catch (error) {
@@ -283,7 +284,7 @@ export async function updateCartItem(req, res, next) {
       return res.status(200).json({
         success: true,
         message: 'Item removed from bag.',
-        cart: formatCartPayload(populated),
+        cart: await formatCartPayload(populated),
       });
     }
 
@@ -309,7 +310,7 @@ export async function updateCartItem(req, res, next) {
 
     res.status(200).json({
       success: true,
-      cart: formatCartPayload(populated),
+      cart: await formatCartPayload(populated),
     });
   } catch (error) {
     next(error);
@@ -341,7 +342,7 @@ export async function removeCartItem(req, res, next) {
 
     res.status(200).json({
       success: true,
-      cart: formatCartPayload(populated),
+      cart: await formatCartPayload(populated),
     });
   } catch (error) {
     next(error);

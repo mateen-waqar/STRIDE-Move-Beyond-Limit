@@ -1,8 +1,12 @@
 import { Link } from 'react-router-dom';
+import { useStorefront } from '../hooks/useStorefront.js';
 
 const CURRENT_YEAR = new Date().getFullYear();
 
 export default function Footer() {
+  const { storeSettings } = useStorefront();
+  const { supportEmail, supportPhone } = storeSettings;
+
   return (
     <footer className="border-t border-neutral-200 bg-neutral-950 text-neutral-300">
       <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
@@ -13,6 +17,30 @@ export default function Footer() {
               Move Beyond Limits. Exclusively engineered men&rsquo;s footwear across Sneakers,
               Boots, and Joggers.
             </p>
+            {(supportEmail || supportPhone) && (
+              <ul className="space-y-2.5 text-xs text-neutral-400">
+                {supportEmail && (
+                  <li>
+                    <a
+                      href={`mailto:${supportEmail}`}
+                      className="break-all transition-colors hover:text-white"
+                    >
+                      {supportEmail}
+                    </a>
+                  </li>
+                )}
+                {supportPhone && (
+                  <li>
+                    <a
+                      href={`tel:${supportPhone.replace(/[^+\d]/g, '')}`}
+                      className="transition-colors hover:text-white"
+                    >
+                      {supportPhone}
+                    </a>
+                  </li>
+                )}
+              </ul>
+            )}
           </div>
 
           <div>

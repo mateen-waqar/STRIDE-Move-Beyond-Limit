@@ -5,6 +5,7 @@ import Order from '../models/Order.js';
 import Product from '../models/Product.js';
 import { ensureDatabaseConnected, isValidObjectId } from '../utils/dbCheck.js';
 import { calculateShippingFee } from '../utils/pricing.js';
+import { getStoreSettings } from '../utils/storeSettings.js';
 import {
   cancelOrderAndRestoreStock,
   CUSTOMER_CANCELLABLE_STATUSES,
@@ -116,6 +117,7 @@ export async function createOrder(req, res, next) {
     if (!ensureDatabaseConnected(res)) return;
 
     const shippingAddress = buildSanitizedAddress(req.body.shippingAddress);
+    const storeSettings = await getStoreSettings();
     let createdOrder = null;
 
     // 1. Attempt MongoDB ACID transaction (supported on Atlas / Replica Sets)
@@ -153,7 +155,7 @@ export async function createOrder(req, res, next) {
         }
 
         const subtotal = snapshots.reduce((sum, i) => sum + i.lineTotal, 0);
-        const shippingFee = calculateShippingFee(subtotal);
+        const shippingFee = calculateShippingFee(subtotal, storeSettings);
         const total = subtotal + shippingFee;
 
         const [order] = await Order.create(
@@ -215,7 +217,7 @@ export async function createOrder(req, res, next) {
         }
 
         const subtotal = snapshots.reduce((sum, i) => sum + i.lineTotal, 0);
-        const shippingFee = calculateShippingFee(subtotal);
+        const shippingFee = calculateShippingFee(subtotal, storeSettings);
         const total = subtotal + shippingFee;
 
         createdOrder = await Order.create({
