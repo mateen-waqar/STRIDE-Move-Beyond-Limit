@@ -26,7 +26,7 @@ const COLUMNS = [
   },
 ];
 
-const linkClass = 'inline-block py-1.5 text-neutral-300 hover:text-tag hover:underline';
+const linkClass = 'inline-block py-1.5 text-neutral-300 hover:text-white hover:underline';
 
 export default function Footer() {
   const { supportEmail, supportPhone } = useStorefront().storeSettings;
@@ -82,9 +82,22 @@ export default function Footer() {
       <div className="border-t border-neutral-700">
         <div className="shell flex flex-wrap justify-between gap-x-8 gap-y-2 py-5 text-sm text-neutral-300">
           <span>
-            &copy; {CURRENT_YEAR} STRIDE. Move beyond limits.
+            &copy; {CURRENT_YEAR} STRIDE. Move beyond limits. 3D shoes:{' '}
+            <a
+              href="https://research.google/blog/scanned-objects-by-google-research-a-dataset-of-3d-scanned-common-household-items/"
+              className="underline hover:text-white"
+            >
+              Google Scanned Objects
+            </a>
+            ,{' '}
+            <a
+              href="https://creativecommons.org/licenses/by-sa/4.0/"
+              className="underline hover:text-white"
+            >
+              CC BY-SA 4.0
+            </a>
           </span>
-          <Link to="/seller" className="hover:text-tag hover:underline">
+          <Link to="/seller" className="hover:text-white hover:underline">
             Seller dashboard
           </Link>
         </div>

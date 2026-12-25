@@ -29,3 +29,10 @@ export function pluralize(count, singular, plural = `${singular}s`) {
 export function formatShipping(fee) {
   return fee === 0 ? 'Free' : formatPKR(fee);
 }
+
+/** Sizes in stock, written the way they appear on a shoebox: "UK 7, 8, 9". */
+export function describeSizes(sizes = []) {
+  const inStock = sizes.filter((s) => (s.stock !== undefined ? s.stock > 0 : s.available));
+  if (inStock.length === 0) return 'Sold out';
+  return `UK ${inStock.map((s) => s.size.replace(/^UK\s*/i, '')).join(', ')}`;
+}

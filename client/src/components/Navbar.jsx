@@ -1,6 +1,5 @@
-import { useEffect, useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
-import { Heart, Menu, Search, ShoppingBag, User, X } from 'lucide-react';
+import { Heart, Search, ShoppingBag, User } from 'lucide-react';
 import { formatPKR } from '../utils/formatters.js';
 import { useStorefront } from '../hooks/useStorefront.js';
 import { useAuth } from '../hooks/useAuth.js';
@@ -19,86 +18,66 @@ const NAV_LINKS = [
 function isCurrent(to, { pathname, search }) {
   const [path, query = ''] = to.split('?');
   if (path !== pathname) return false;
-  return (
-    new URLSearchParams(query).get('category') === new URLSearchParams(search).get('category')
-  );
+  return new URLSearchParams(query).get('category') === new URLSearchParams(search).get('category');
 }
 
 function CountBadge({ count }) {
   if (count === 0) return null;
   return (
-    <span className="absolute top-0.5 right-0 flex h-5 min-w-5 items-center justify-center bg-tag px-1 text-[13px] leading-none font-bold text-ink">
+    <span className="absolute top-0.5 right-0 flex h-5 min-w-5 items-center justify-center rounded-full bg-white px-1 text-[13px] leading-none font-bold text-ink">
       {count}
     </span>
+  );
+}
+
+function NavLinks({ location, className }) {
+  return (
+    <nav aria-label="Main" className={className}>
+      {NAV_LINKS.map((item) => {
+        const current = isCurrent(item.to, location);
+        return (
+          <Link
+            key={item.to}
+            to={item.to}
+            aria-current={current ? 'page' : undefined}
+            className={`py-3 font-semibold whitespace-nowrap decoration-2 underline-offset-8 transition-opacity lg:px-3.5 ${
+              current ? 'underline' : 'hover:opacity-65'
+            }`}
+          >
+            {item.label}
+          </Link>
+        );
+      })}
+    </nav>
   );
 }
 
 export default function Navbar() {
   const { cartCount, wishlist, isSearchOpen, setIsSearchOpen, storeSettings } = useStorefront();
   const { isAuthenticated, isSeller, user } = useAuth();
-  const [menuOpen, setMenuOpen] = useState(false);
   const location = useLocation();
 
-  useEffect(() => {
-    if (!menuOpen) return undefined;
-    const closeOnEscape = (e) => {
-      if (e.key === 'Escape') setMenuOpen(false);
-    };
-    window.addEventListener('keydown', closeOnEscape);
-    return () => window.removeEventListener('keydown', closeOnEscape);
-  }, [menuOpen]);
-
   const accountPath = isAuthenticated ? (isSeller ? '/seller' : '/account') : '/login';
-  const accountLabel = isAuthenticated
-    ? isSeller
-      ? 'Seller dashboard'
-      : 'My account'
-    : 'Sign in';
+  const accountLabel = isAuthenticated ? (isSeller ? 'Seller dashboard' : 'My account') : 'Sign in';
   const { shippingFee, freeShippingThreshold } = storeSettings;
   const alwaysFree = shippingFee === 0 || freeShippingThreshold === 0;
 
   return (
     <>
-      <p className="bg-ink px-4 py-2 text-center text-sm font-medium text-white">
+      <p className="bg-ink px-4 py-2 text-center text-sm text-balance font-medium text-white">
         Cash on delivery across Pakistan. Free delivery{' '}
-        {alwaysFree ? 'on every order.' : `from ${formatPKR(freeShippingThreshold)}.`}
+        <span className="whitespace-nowrap">
+          {alwaysFree ? 'on every order.' : `from ${formatPKR(freeShippingThreshold)}.`}
+        </span>
       </p>
 
-      <header className="sticky top-0 z-40 border-b-2 border-ink bg-white">
-        <div className="shell flex h-16 items-center justify-between gap-4 lg:h-[4.5rem]">
-          <div className="flex items-center gap-1">
-            <button
-              type="button"
-              onClick={() => setMenuOpen((open) => !open)}
-              aria-label="Menu"
-              aria-expanded={menuOpen}
-              aria-controls="mobile-menu"
-              className="icon-btn -ml-2.5 lg:hidden"
-            >
-              {menuOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
-            </button>
-            <Link to="/" aria-label="STRIDE home" onClick={() => setMenuOpen(false)}>
-              <Logo tone="dark" className="h-10 lg:h-12" />
-            </Link>
-          </div>
+      <header className="sticky top-0 z-40 bg-ink text-white">
+        <div className="shell flex h-[4.5rem] items-center justify-between gap-4">
+          <Link to="/" aria-label="STRIDE home">
+            <Logo className="h-11 lg:h-12" />
+          </Link>
 
-          <nav aria-label="Main" className="hidden h-full lg:flex">
-            {NAV_LINKS.map((item) => {
-              const current = isCurrent(item.to, location);
-              return (
-                <Link
-                  key={item.to}
-                  to={item.to}
-                  aria-current={current ? 'page' : undefined}
-                  className={`flex items-center px-4 font-semibold transition-colors ${
-                    current ? 'bg-tag' : 'hover:bg-photo'
-                  }`}
-                >
-                  {item.label}
-                </Link>
-              );
-            })}
-          </nav>
+          <NavLinks location={location} className="hidden lg:flex" />
 
           <div className="-mr-2.5 flex items-center">
             <button
@@ -113,11 +92,11 @@ export default function Navbar() {
               to={accountPath}
               aria-label={isAuthenticated ? `${accountLabel} (${user?.name})` : accountLabel}
               title={accountLabel}
-              className="icon-btn hidden sm:inline-flex"
+              className="icon-btn"
             >
               <User className="h-[22px] w-[22px]" />
               {isAuthenticated && (
-                <span className="absolute top-2 right-2 h-2.5 w-2.5 rounded-full border-2 border-white bg-green-700" />
+                <span className="absolute top-2 right-2 h-2.5 w-2.5 rounded-full border-2 border-ink bg-green-400" />
               )}
             </Link>
             <Link
@@ -128,38 +107,21 @@ export default function Navbar() {
               <Heart className="h-[22px] w-[22px]" />
               <CountBadge count={wishlist.length} />
             </Link>
-            <Link to="/cart" aria-label={`Bag, ${cartCount} items`} className="icon-btn">
+            <Link to="/cart" data-bag aria-label={`Bag, ${cartCount} items`} className="icon-btn">
               <ShoppingBag className="h-[22px] w-[22px]" />
               <CountBadge count={cartCount} />
             </Link>
           </div>
         </div>
-
-        {menuOpen && (
-          <nav
-            id="mobile-menu"
-            aria-label="Main"
-            className="absolute inset-x-0 top-full max-h-[calc(100dvh-4rem)] overflow-y-auto border-b-2 border-ink bg-white lg:hidden"
-          >
-            {[...NAV_LINKS, { label: accountLabel, to: accountPath }].map((item) => {
-              const current = isCurrent(item.to, location);
-              return (
-                <Link
-                  key={item.to}
-                  to={item.to}
-                  onClick={() => setMenuOpen(false)}
-                  aria-current={current ? 'page' : undefined}
-                  className={`display block border-t border-line px-4 py-4 text-xl ${
-                    current ? 'bg-tag' : ''
-                  }`}
-                >
-                  {item.label}
-                </Link>
-              );
-            })}
-          </nav>
-        )}
       </header>
+
+      {/* Outside the sticky bar, so on phones only the logo and icons stay in view */}
+      <div className="bg-ink text-white lg:hidden">
+        <NavLinks
+          location={location}
+          className="shell flex justify-between text-[15px] sm:text-base"
+        />
+      </div>
 
       {isSearchOpen && <SearchDialog onClose={() => setIsSearchOpen(false)} />}
     </>

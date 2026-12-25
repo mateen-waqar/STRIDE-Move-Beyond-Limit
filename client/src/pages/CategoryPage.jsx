@@ -11,10 +11,8 @@ export default function CategoryPage() {
 
   return (
     <>
-      <div className="bg-tag">
-        <div className="shell pt-10 lg:pt-16">
-          <PageHeader title="New in" intro="The latest pairs to reach the shop, newest first." />
-        </div>
+      <div className="shell pt-8 lg:pt-12">
+        <PageHeader title="New in" intro="The latest pairs to reach the shop, newest first." />
       </div>
       <div className="shell pb-14 lg:pb-20">
         <div className="flex justify-end py-5">

@@ -3,7 +3,7 @@ export default function ConditionScore({ value, className = '' }) {
   if (!value) return null;
   return (
     <span
-      className={`figure inline-block bg-tag px-1.5 py-1 text-[17px] whitespace-nowrap text-ink ${className}`}
+      className={`figure inline-block rounded-chip bg-ink px-2 py-1.5 text-xl whitespace-nowrap text-white ${className}`}
     >
       <span className="sr-only">Condition </span>
       {value}/10

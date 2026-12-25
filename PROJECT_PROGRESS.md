@@ -25,6 +25,10 @@
    - Added `npm run seed:mens` (`server/utils/seedMensCatalog.js`) to safely archive any non-Men's products (preserving order history) and seed only the 3 official Men's categories: `Sneakers`, `Boots`, and `Joggers`.
    - Restricted `categoryController.js` and `productController.js` so only `Sneakers`, `Boots`, and `Joggers` can be created, assigned, or returned on public APIs (legacy categories/products are deactivated/archived without deleting historical orders).
    - Updated `Navbar.jsx`, `Footer.jsx`, `HomePage.jsx`, `ShopPage.jsx`, `FilterSidebar.jsx`, `products.js`, and Seller product/category pages to display and allow only `Sneakers`, `Boots`, and `Joggers`.
+9. **New Shop Design**
+   - Restyled every customer and seller page in charcoal, stone and oxblood with the Barlow fonts. Design tokens and shared classes are in `client/src/index.css`; shared pieces are in `client/src/components/ui`.
+   - Added 3D shoe scenes (`client/src/lib/shoe3d`, shown with `ShoeScene.jsx`). They load only when needed and fall back to the pictures in `client/public/stills`.
+   - The shoe scans in `client/public/models` come from Google Scanned Objects (the credit and licence link in the footer must stay while they are used).
 
 ---
 

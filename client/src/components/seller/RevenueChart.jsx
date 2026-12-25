@@ -52,41 +52,37 @@ export default function RevenueChart({ series, unit }) {
   };
 
   return (
-    <section className="border border-neutral-200 bg-white">
-      <div className="flex items-center justify-between gap-4 border-b border-neutral-200 px-6 py-4">
-        <h2 className="text-xs font-semibold tracking-[0.16em] text-neutral-950 uppercase">
-          Revenue by {unit}
-        </h2>
+    <section className="panel">
+      <div className="flex items-center justify-between gap-4 border-b border-line px-6 py-4">
+        <h2 className="panel-title">Revenue by {unit}</h2>
         <button
           type="button"
           onClick={() => {
             setActiveIndex(null);
             setView((v) => (v === 'chart' ? 'table' : 'chart'));
           }}
-          className="text-xs text-neutral-600 underline underline-offset-4 hover:text-neutral-950"
+          className="text-[15px] text-body underline underline-offset-4 hover:text-ink"
         >
-          {view === 'chart' ? 'View as Table' : 'View as Chart'}
+          {view === 'chart' ? 'View as table' : 'View as chart'}
         </button>
       </div>
 
       {view === 'table' ? (
         <div className="max-h-80 overflow-auto">
-          <table className="w-full text-left text-xs">
-            <thead className="sticky top-0 border-b border-neutral-200 bg-neutral-50 text-[11px] font-semibold tracking-[0.12em] text-neutral-500 uppercase">
+          <table className="data-table">
+            <thead>
               <tr>
-                <th className="px-6 py-3">Period</th>
-                <th className="px-6 py-3 text-right">Orders</th>
-                <th className="px-6 py-3 text-right">Revenue</th>
+                <th>Period</th>
+                <th className="text-right">Orders</th>
+                <th className="text-right">Revenue</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-neutral-100 tabular-nums">
+            <tbody className="tabular-nums">
               {series.map((point) => (
                 <tr key={point.date}>
-                  <td className="px-6 py-3 text-neutral-700">{fullLabel(point.date, unit)}</td>
-                  <td className="px-6 py-3 text-right text-neutral-700">{point.orders}</td>
-                  <td className="px-6 py-3 text-right font-semibold text-neutral-950">
-                    {formatPKR(point.revenue)}
-                  </td>
+                  <td className="text-body">{fullLabel(point.date, unit)}</td>
+                  <td className="text-right text-body">{point.orders}</td>
+                  <td className="text-right font-semibold text-ink">{formatPKR(point.revenue)}</td>
                 </tr>
               ))}
             </tbody>
@@ -95,7 +91,7 @@ export default function RevenueChart({ series, unit }) {
       ) : (
         <div className="px-6 pt-8 pb-5">
           <div className="flex gap-3">
-            <div className="relative h-56 w-10 shrink-0 text-right text-[11px] text-neutral-500 tabular-nums">
+            <div className="relative h-56 w-10 shrink-0 text-right text-sm text-body tabular-nums">
               {ticks.map((tick) => (
                 <span
                   key={tick}
@@ -120,12 +116,12 @@ export default function RevenueChart({ series, unit }) {
                 }}
                 onBlur={() => setActiveIndex(null)}
                 onPointerLeave={() => setActiveIndex(null)}
-                className="relative h-56 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-neutral-950"
+                className="relative h-56 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-ink"
               >
                 {ticks.map((tick) => (
                   <div
                     key={tick}
-                    className={`absolute inset-x-0 h-px ${tick === 0 ? 'bg-neutral-300' : 'bg-neutral-100'}`}
+                    className={`absolute inset-x-0 h-px ${tick === 0 ? 'bg-line' : 'bg-photo'}`}
                     style={{ bottom: `${(tick / max) * 100}%` }}
                   />
                 ))}
@@ -140,7 +136,7 @@ export default function RevenueChart({ series, unit }) {
                     >
                       <div
                         className={`w-full max-w-6 transition-colors ${
-                          activeIndex === index ? 'bg-neutral-500' : 'bg-neutral-950'
+                          activeIndex === index ? 'bg-oxblood' : 'bg-ink'
                         }`}
                         style={{ height: `${(point.revenue / max) * 100}%` }}
                       />
@@ -151,16 +147,16 @@ export default function RevenueChart({ series, unit }) {
                 <div aria-live="polite">
                   {active && (
                     <div
-                      className="pointer-events-none absolute -top-6 z-10 border border-neutral-200 bg-white px-3 py-2 text-xs whitespace-nowrap shadow-sm"
+                      className="pointer-events-none absolute -top-6 z-10 panel px-3 py-2 text-[15px] whitespace-nowrap shadow-sm"
                       style={
                         activeIndex < series.length / 2
                           ? { left: `${((activeIndex + 1) / series.length) * 100}%` }
                           : { right: `${((series.length - activeIndex) / series.length) * 100}%` }
                       }
                     >
-                      <p className="font-semibold text-neutral-950">{formatPKR(active.revenue)}</p>
-                      <p className="mt-0.5 text-neutral-500">
-                        {active.orders} {active.orders === 1 ? 'order' : 'orders'} &bull;{' '}
+                      <p className="font-semibold text-ink">{formatPKR(active.revenue)}</p>
+                      <p className="mt-0.5 text-body">
+                        {active.orders} {active.orders === 1 ? 'order' : 'orders'},{' '}
                         {fullLabel(active.date, unit)}
                       </p>
                     </div>
@@ -168,7 +164,7 @@ export default function RevenueChart({ series, unit }) {
                 </div>
               </div>
 
-              <div className="mt-2 flex h-4 text-[11px] text-neutral-500">
+              <div className="mt-2 flex h-4 text-sm text-body">
                 {series.map((point, index) => (
                   <div key={point.date} className="flex min-w-0 flex-1 justify-center">
                     {index % labelStep === 0 && (

@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Check, Save } from 'lucide-react';
 import {
   fetchSellerProducts,
   fetchSellerSettings,
   updateProductInventory,
 } from '../../services/sellerService.js';
+import Notice from '../../components/ui/Notice.jsx';
+import StatusBadge from '../../components/ui/StatusBadge.jsx';
 
 export default function SellerInventoryPage() {
   const [products, setProducts] = useState([]);
@@ -75,27 +76,21 @@ export default function SellerInventoryPage() {
   };
 
   const getStockStatus = (stock) => {
-    const qty = Number(stock) || 0;
-    if (qty <= 0) return { label: 'Out of Stock', cls: 'bg-red-50 text-red-700' };
-    if (qty <= lowThreshold) return { label: 'Low Stock', cls: 'bg-amber-50 text-amber-700' };
-    return { label: 'In Stock', cls: 'bg-emerald-50 text-emerald-700' };
+    const pairs = Number(stock) || 0;
+    if (pairs <= 0) return 'sold out';
+    return pairs <= lowThreshold ? 'low' : 'in stock';
   };
 
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-[11px] font-semibold tracking-[0.2em] text-neutral-500 uppercase">
-            Stock Control
-          </p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-neutral-950">
-            Inventory
-          </h1>
+          <h1 className="display text-[2.75rem] sm:text-[3.25rem]">Inventory</h1>
         </div>
 
-        <div className="flex items-center gap-2 border border-neutral-300 bg-white px-3 py-2 text-xs">
-          <label htmlFor="low-threshold" className="text-neutral-600">
-            Low-stock threshold:
+        <div className="flex items-center gap-2 text-[15px]">
+          <label htmlFor="low-threshold" className="text-body">
+            Show as low at
           </label>
           <input
             id="low-threshold"
@@ -103,92 +98,70 @@ export default function SellerInventoryPage() {
             min="0"
             value={lowThreshold}
             onChange={(e) => setLowThreshold(Math.max(0, Number(e.target.value)))}
-            className="w-14 border border-neutral-300 px-2 py-1 text-center font-medium focus:border-neutral-950 focus:outline-none"
+            className="field field-sm w-16"
           />
         </div>
       </div>
 
-      {error && (
-        <div className="border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">
-          {error}
-        </div>
-      )}
+      {error && <Notice>{error}</Notice>}
 
-      <div className="overflow-x-auto border border-neutral-200 bg-white">
+      <div className="overflow-x-auto panel">
         {loading ? (
-          <div className="p-12 text-center text-xs text-neutral-500 uppercase">
-            Loading inventory...
-          </div>
+          <div className="p-12 text-center text-[15px] text-body">Loading inventory…</div>
         ) : products.length === 0 ? (
-          <div className="p-12 text-center text-xs text-neutral-500">
+          <div className="p-12 text-center text-[15px] text-body">
             No products in inventory yet.
           </div>
         ) : (
-          <table className="w-full min-w-[720px] text-left text-xs">
-            <thead className="border-b border-neutral-200 bg-neutral-50 text-[11px] font-semibold tracking-[0.12em] text-neutral-500 uppercase">
+          <table className="data-table sm:min-w-[45rem]">
+            <thead>
               <tr>
-                <th className="px-5 py-3.5">Product</th>
-                <th className="px-5 py-3.5">SKU</th>
-                <th className="px-5 py-3.5">Size</th>
-                <th className="px-5 py-3.5">Available Stock</th>
-                <th className="px-5 py-3.5">Status</th>
-                <th className="px-5 py-3.5 text-right">Update</th>
+                <th>Product</th>
+                <th className="hidden sm:table-cell">SKU</th>
+                <th>Size</th>
+                <th>Pairs</th>
+                <th>Stock</th>
+                <th>
+                  <span className="sr-only">Save</span>
+                </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-neutral-100">
+            <tbody>
               {products.flatMap((product) =>
-                product.sizes.map((s, idx) => {
-                  const status = getStockStatus(s.stock);
-                  return (
-                    <tr key={`${product._id}-${s.size}`} className="hover:bg-neutral-50/70">
-                      <td className="px-5 py-3 font-medium text-neutral-950">
-                        {idx === 0 ? product.name : ''}
-                      </td>
-                      <td className="px-5 py-3 font-mono text-neutral-600">
-                        {idx === 0 ? product.sku : ''}
-                      </td>
-                      <td className="px-5 py-3 font-medium text-neutral-900">{s.size}</td>
-                      <td className="px-5 py-3">
-                        <input
-                          type="number"
-                          min="0"
-                          value={s.stock}
-                          onChange={(e) => handleStockChange(product._id, s.size, e.target.value)}
-                          className="w-20 border border-neutral-300 px-2.5 py-1 text-xs focus:border-neutral-950 focus:outline-none"
-                        />
-                      </td>
-                      <td className="px-5 py-3">
-                        <span
-                          className={`inline-block px-2 py-0.5 text-[10px] font-semibold uppercase ${status.cls}`}
+                product.sizes.map((s, idx) => (
+                  <tr key={`${product._id}-${s.size}`}>
+                    <td className="font-medium text-ink">{idx === 0 ? product.name : ''}</td>
+                    <td className="hidden whitespace-nowrap text-body sm:table-cell">
+                      {idx === 0 ? product.sku : ''}
+                    </td>
+                    <td className="font-semibold whitespace-nowrap">{s.size}</td>
+                    <td>
+                      <input
+                        type="number"
+                        min="0"
+                        value={s.stock}
+                        onChange={(e) => handleStockChange(product._id, s.size, e.target.value)}
+                        aria-label={`Pairs of ${product.name} in ${s.size}`}
+                        className="field field-sm w-16 sm:w-20"
+                      />
+                    </td>
+                    <td>
+                      <StatusBadge status={getStockStatus(s.stock)} />
+                    </td>
+                    <td className="text-right">
+                      {idx === 0 && (
+                        <button
+                          type="button"
+                          disabled={savingId === product._id}
+                          onClick={() => handleSaveProductStock(product)}
+                          className="btn btn-primary btn-sm"
                         >
-                          {status.label}
-                        </span>
-                      </td>
-                      <td className="px-5 py-3 text-right">
-                        {idx === 0 && (
-                          <button
-                            type="button"
-                            disabled={savingId === product._id}
-                            onClick={() => handleSaveProductStock(product)}
-                            className="inline-flex items-center gap-1.5 bg-neutral-950 px-3 py-1.5 text-[11px] font-semibold text-white uppercase hover:bg-neutral-800 disabled:opacity-50"
-                          >
-                            {savedId === product._id ? (
-                              <>
-                                <Check className="h-3 w-3" />
-                                Saved
-                              </>
-                            ) : (
-                              <>
-                                <Save className="h-3 w-3" />
-                                Save
-                              </>
-                            )}
-                          </button>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })
+                          {savedId === product._id ? 'Saved' : 'Save'}
+                        </button>
+                      )}
+                    </td>
+                  </tr>
+                ))
               )}
             </tbody>
           </table>

@@ -32,7 +32,7 @@ export default function SearchDialog({ onClose }) {
       onClose={onClose}
       className="mx-auto mt-0 max-h-dvh w-[min(44rem,100vw)] overflow-y-auto sm:mt-[8vh] sm:max-h-[84dvh]"
     >
-      <div className="flex items-center gap-3 border-b-2 border-ink py-3 pr-16 pl-5">
+      <div className="flex items-center gap-3 border-b border-line py-3 pr-16 pl-5">
         <Search className="h-5 w-5 shrink-0" aria-hidden="true" />
         <input
           type="search"

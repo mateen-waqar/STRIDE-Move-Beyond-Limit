@@ -2,12 +2,18 @@ import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Check, Heart, Minus, Plus } from 'lucide-react';
 import { useStorefront } from '../hooks/useStorefront.js';
+import { flyToBag } from '../utils/flyToBag.js';
 import Notice from './ui/Notice.jsx';
 
 const FEW_LEFT = 3;
 
 /** Colour, size and quantity choices with the add to bag button. */
-export default function PurchaseOptions({ product, showQuantity = false, stickyOnMobile = false }) {
+export default function PurchaseOptions({
+  product,
+  photoRef,
+  showQuantity = false,
+  stickyOnMobile = false,
+}) {
   const { addToCart, isWishlisted, toggleWishlist } = useStorefront();
   const colors = product.colors || [];
   const sizes = product.sizes || [];
@@ -48,6 +54,7 @@ export default function PurchaseOptions({ product, showQuantity = false, stickyO
     setMessage('');
     setStatus('adding');
     const result = await addToCart(product, size, color, quantity);
+    if (result?.success) flyToBag(photoRef?.current);
     setStatus(result?.success ? 'added' : 'idle');
     if (!result?.success) {
       setMessage(result?.message || 'We could not add this pair to your bag. Please try again.');
@@ -90,7 +97,7 @@ export default function PurchaseOptions({ product, showQuantity = false, stickyO
               aria-pressed={size === s.size}
               aria-label={s.stock <= 0 ? `${s.size}, sold out` : s.size}
               onClick={() => chooseSize(s.size)}
-              className="option figure min-h-12 text-2xl"
+              className="option figure min-h-14 text-[1.75rem]"
             >
               {s.size.replace(/^UK\s*/i, '')}
             </button>
@@ -106,11 +113,7 @@ export default function PurchaseOptions({ product, showQuantity = false, stickyO
       {showQuantity && !soldOut && (
         <div>
           <p className="label">Quantity</p>
-          <QuantityStepper
-            value={quantity}
-            max={size ? stock : 1}
-            onChange={setQuantity}
-          />
+          <QuantityStepper value={quantity} max={size ? stock : 1} onChange={setQuantity} />
         </div>
       )}
 
@@ -140,7 +143,7 @@ export default function PurchaseOptions({ product, showQuantity = false, stickyO
             onClick={() => toggleWishlist(product)}
             aria-pressed={wishlisted}
             aria-label="Save to wishlist"
-            className="icon-btn h-14 w-14 border-2 border-ink"
+            className="icon-btn h-14 w-14 border border-ink"
           >
             <Heart className={`h-5 w-5 ${wishlisted ? 'fill-current' : ''}`} />
           </button>
@@ -159,7 +162,7 @@ export default function PurchaseOptions({ product, showQuantity = false, stickyO
 
 export function QuantityStepper({ value, max = Infinity, onChange, label = 'quantity' }) {
   return (
-    <div className="inline-flex items-center border border-[#8a8a8a]">
+    <div className="inline-flex items-center rounded-chip border border-[#8a8781]">
       <button
         type="button"
         disabled={value <= 1}

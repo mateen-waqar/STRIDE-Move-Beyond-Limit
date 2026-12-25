@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   ALL_SIZES,
@@ -10,55 +10,139 @@ import {
 import { subscribeToNewsletter } from '../services/storeService.js';
 import { useProducts } from '../hooks/useProducts.js';
 import { useStorefront } from '../hooks/useStorefront.js';
-import { formatPKR, handleImageFallback, pluralize } from '../utils/formatters.js';
+import { describeSizes, formatPKR, handleImageFallback, pluralize } from '../utils/formatters.js';
 import { productImage } from '../utils/images.js';
 import HeroVideo from '../components/HeroVideo.jsx';
 import ProductGrid from '../components/ProductGrid.jsx';
+import ShoeScene from '../components/ShoeScene.jsx';
 import EmptyState from '../components/ui/EmptyState.jsx';
 import Notice from '../components/ui/Notice.jsx';
 
 const NEW_COUNT = 8;
 const BUDGET_LIMIT = 4000;
 
-function Hero({ products }) {
-  const lowestPrice = products.length > 0 ? Math.min(...products.map((p) => p.price)) : null;
+/** Styles in stock and the lowest price for each type, in the order the hero shows them. */
+function summarizeTypes(products) {
+  return MENS_CATEGORIES.map((name) => {
+    const prices = products.filter((p) => p.category?.name === name).map((p) => p.price);
+    return { name, count: prices.length, lowestPrice: Math.min(...prices) };
+  });
+}
+
+function placeInRoll(index, active, total) {
+  if (index === active) return 'here';
+  return (index + 1) % total === active ? 'above' : 'below';
+}
+
+function Hero({ types }) {
+  const [active, setActive] = useState(0);
+  const [size, setSize] = useState('');
+  const scene = useRef(null);
+  const { name } = types[active];
+  const shopLink = `/shop?${new URLSearchParams({ category: name, ...(size && { size }) })}`;
+
+  const showType = (index) => {
+    setActive(index);
+    scene.current?.show(index);
+  };
+  const pickSize = (next) => {
+    const value = next === size ? '' : next;
+    setSize(value);
+    scene.current?.setSize(Number(value.replace('UK ', '')));
+  };
+
+  const lines = types.map((type) => {
+    const label = type.name.toLowerCase();
+    return type.count > 0
+      ? [`${label} from`, formatPKR(type.lowestPrice)]
+      : [label, 'worth keeping'];
+  });
 
   return (
-    <section className="grid border-b-2 border-ink lg:min-h-[38rem] lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
-      <div className="relative h-[52vw] max-h-80 bg-photo lg:order-2 lg:h-auto lg:max-h-none">
-        <HeroVideo src={HERO_VIDEO} poster={HERO_POSTER} />
+    <section className="relative flex flex-col overflow-hidden bg-ink text-white hero-wide:h-[clamp(43.75rem,54vw,51.25rem)]">
+      <div className="pointer-events-none relative z-10 px-[clamp(1rem,4vw,3.5rem)] pt-[clamp(1.75rem,4vw,3.75rem)]">
+        <h1 className="display text-[min(15.6vw,6rem)] leading-[0.88] hero-wide:text-[clamp(3rem,8.2vw,8rem)]">
+          <span className="sr-only">Thrift sneakers, boots and joggers for men</span>
+          <span aria-hidden="true">
+            Thrift
+            {[0, 1].map((line) => (
+              <span key={line} className="roll">
+                {lines.map((text, index) => (
+                  <span
+                    key={types[index].name}
+                    data-place={placeInRoll(index, active, types.length)}
+                  >
+                    {text[line]}
+                  </span>
+                ))}
+              </span>
+            ))}
+          </span>
+        </h1>
+        <p className="mt-6 max-w-[31ch] text-lg leading-snug text-[#d9d5cf] sm:text-xl">
+          Pre-loved men&rsquo;s sneakers, boots and joggers, graded out of 10. Pay cash at your
+          door.
+        </p>
       </div>
 
-      <div className="flex flex-col justify-center bg-tag px-[clamp(1rem,4vw,2.5rem)] py-8 sm:py-12 lg:py-14 2xl:pl-[max(2.5rem,calc((100vw-84rem)/2+2.5rem))]">
-        <h1 className="display text-[clamp(2.1rem,9.2vw,3.25rem)] lg:text-[clamp(2.75rem,4.3vw,4.25rem)]">
-          Thrift shoes {lowestPrice ? `from ${formatPKR(lowestPrice)}` : 'worth a second run'}
-        </h1>
-        <p className="mt-4 max-w-[44ch] text-lg leading-snug">
-          Pre-loved men&rsquo;s sneakers, boots and joggers. Every pair is graded out of 10, and you
-          pay cash at your door.
-        </p>
+      <ShoeScene
+        kind="hero"
+        still="/stills/hero.webp"
+        sceneRef={scene}
+        onChange={setActive}
+        className="relative h-[clamp(21rem,70vw,38rem)] hero-wide:absolute hero-wide:inset-x-0 hero-wide:top-0 hero-wide:bottom-24 hero-wide:h-auto"
+      />
 
-        <div className="mt-7 border-2 border-ink bg-white lg:mt-9">
-          <p className="border-b-2 border-ink px-4 py-2.5 font-semibold">Pick your UK size</p>
-          <ul className="grid grid-cols-7">
-            {ALL_SIZES.map((size) => (
-              <li key={size} className="border-ink not-last:border-r">
-                <Link
-                  to={`/shop?size=${encodeURIComponent(size)}`}
-                  aria-label={`Shop ${size}`}
-                  className="figure flex h-16 items-center justify-center text-[1.75rem] transition-colors hover:bg-ink hover:text-white sm:h-20 sm:text-4xl"
-                >
-                  {size.replace('UK ', '')}
-                </Link>
-              </li>
-            ))}
-          </ul>
-        </div>
-        <p className="mt-6">
-          <Link to="/shop" className="link decoration-ink">
-            See all shoes
-          </Link>
+      <div
+        role="group"
+        aria-label="Shoe on show"
+        className="z-10 flex justify-center gap-7 pb-4 hero-wide:mt-auto hero-wide:justify-start hero-wide:px-[clamp(1rem,4vw,3.5rem)] hero-wide:pb-6"
+      >
+        {types.map((type, index) => (
+          <button
+            key={type.name}
+            type="button"
+            onClick={() => showType(index)}
+            aria-pressed={index === active}
+            className="min-h-12 border-b-3 border-transparent text-lg font-semibold text-[#b3aea7] transition-colors hover:text-white aria-pressed:border-white aria-pressed:text-white"
+          >
+            {type.name}
+          </button>
+        ))}
+      </div>
+
+      <div className="z-10 border-t border-[#4a4a4b] bg-ink hero-wide:flex hero-wide:h-24">
+        <p
+          id="hero-size-label"
+          className="pt-4 pb-2.5 text-center font-semibold hero-wide:flex hero-wide:items-center hero-wide:border-r hero-wide:border-[#4a4a4b] hero-wide:py-0 hero-wide:pr-7 hero-wide:pl-[clamp(1rem,4vw,3.5rem)] hero-wide:text-lg"
+        >
+          UK size
         </p>
+        <div
+          role="group"
+          aria-labelledby="hero-size-label"
+          className="grid flex-1 grid-cols-7 border-t border-[#4a4a4b] hero-wide:border-t-0"
+        >
+          {ALL_SIZES.map((option) => (
+            <button
+              key={option}
+              type="button"
+              onClick={() => pickSize(option)}
+              aria-pressed={option === size}
+              aria-label={option}
+              className="figure h-16 border-[#4a4a4b] text-3xl transition-colors not-last:border-r hover:bg-[#2b2c2e] focus-visible:-outline-offset-4 focus-visible:outline-white aria-pressed:bg-white aria-pressed:text-ink hero-wide:h-auto hero-wide:text-[2.5rem]"
+            >
+              {option.replace('UK ', '')}
+            </button>
+          ))}
+        </div>
+        <Link
+          to={shopLink}
+          className="flex h-16 items-center justify-center bg-oxblood text-[1.3125rem] font-semibold transition-colors hover:bg-oxblood-light focus-visible:-outline-offset-4 focus-visible:outline-white hero-wide:h-auto hero-wide:w-[clamp(15.5rem,25vw,22.5rem)]"
+        >
+          Shop {name.toLowerCase()}
+          {size && ` in ${size}`}
+        </Link>
       </div>
     </section>
   );
@@ -67,7 +151,7 @@ function Hero({ products }) {
 function SectionHeader({ title, to, linkText }) {
   return (
     <div className="mb-7 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2 sm:mb-9">
-      <h2 className="display text-[1.75rem] sm:text-4xl">{title}</h2>
+      <h2 className="display text-[2.75rem] sm:text-6xl lg:text-7xl">{title}</h2>
       {to && (
         <Link to={to} className="link">
           {linkText}
@@ -77,68 +161,144 @@ function SectionHeader({ title, to, linkText }) {
   );
 }
 
-/** One tile per category, using that category's newest photo so it always shows real stock. */
-function Categories({ products }) {
-  const tiles = MENS_CATEGORIES.map((name) => {
-    const items = products.filter((p) => p.category?.name === name);
-    return { name, count: items.length, image: items.at(-1)?.images?.[0] };
-  }).filter((tile) => tile.count > 0);
-  if (tiles.length === 0) return null;
-
+/** The three types in 3D, with the shop's video underneath. */
+function ShopByType({ types }) {
+  const scene = useRef(null);
   return (
-    <section aria-label="Shop by type" className="grid border-y-2 border-ink sm:grid-cols-3">
-      {tiles.map((tile) => (
-        <Link
-          key={tile.name}
-          to={`/shop?category=${tile.name}`}
-          className="group grid grid-cols-[42%_1fr] border-ink not-last:border-b-2 sm:grid-cols-1 sm:not-last:border-r-2 sm:not-last:border-b-0"
-        >
-          <div className="aspect-square overflow-hidden bg-photo sm:aspect-[4/3]">
-            <img
-              {...productImage(tile.image, '(min-width: 640px) 33vw, 42vw')}
-              alt=""
-              loading="lazy"
-              onError={handleImageFallback}
-              className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-[1.03]"
-            />
-          </div>
-          <div className="flex flex-col justify-center px-5 py-5 transition-colors group-hover:bg-tag sm:flex-row sm:items-baseline sm:justify-between sm:gap-4">
-            <h2 className="display text-2xl lg:text-3xl">{tile.name}</h2>
-            <p className="mt-1 text-[15px] whitespace-nowrap sm:mt-0">
-              {pluralize(tile.count, 'style')}
-            </p>
-          </div>
-        </Link>
-      ))}
+    <section aria-label="Shop by type" className="bg-photo pt-12 pb-14 lg:pt-20 lg:pb-24">
+      <div className="shell">
+        <h2 className="display text-[2.75rem] sm:text-6xl lg:text-7xl">What are you after?</h2>
+      </div>
+      <ShoeScene
+        kind="line"
+        still="/stills/line.webp"
+        sceneRef={scene}
+        className="relative h-[clamp(9.5rem,31vw,28rem)]"
+      />
+      <div className="grid grid-cols-3 px-1 lg:px-4">
+        {types.map((type, index) => (
+          <Link
+            key={type.name}
+            to={`/shop?category=${type.name}`}
+            onMouseEnter={() => scene.current?.point(index)}
+            onMouseLeave={() => scene.current?.point(-1)}
+            onFocus={() => scene.current?.point(index)}
+            onBlur={() => scene.current?.point(-1)}
+            className="px-1 pt-3 pb-5 text-center"
+          >
+            <span className="display block text-[clamp(1.375rem,3vw,2.75rem)]">{type.name}</span>
+            <span className="mt-1.5 block text-body">{pluralize(type.count, 'style')}</span>
+          </Link>
+        ))}
+      </div>
+      <div className="shell mt-6 lg:mt-10">
+        <div className="rise relative aspect-[16/10] overflow-hidden rounded-chip bg-ink sm:aspect-[21/9]">
+          <HeroVideo src={HERO_VIDEO} poster={HERO_POSTER} />
+        </div>
+      </div>
     </section>
   );
 }
 
+/** The cheapest pairs as short rows, so the price reads first. */
+function Budget({ products }) {
+  return (
+    <section className="shell py-14 lg:py-20">
+      <SectionHeader
+        title={`Under ${formatPKR(BUDGET_LIMIT)}`}
+        to="/shop?price=under-4k&sort=price-asc"
+        linkText="See all in this price range"
+      />
+      <ul className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
+        {products.map((product) => (
+          <li key={product._id} className="border-t border-ink pt-4">
+            <Link to={`/product/${product._id}`} className="group flex items-center gap-4">
+              <img
+                {...productImage(product.images?.[0], '128px')}
+                alt=""
+                loading="lazy"
+                onError={handleImageFallback}
+                className="h-28 w-28 shrink-0 rounded-chip bg-photo object-cover sm:h-32 sm:w-32"
+              />
+              <span className="min-w-0">
+                <span className="figure block text-[2.5rem]">{formatPKR(product.price)}</span>
+                <span className="mt-2 block font-semibold break-words group-hover:underline">
+                  {product.name}
+                </span>
+                <span className="mt-0.5 block text-[15px] text-body">
+                  {describeSizes(product.sizes)}
+                </span>
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+const SHOE_VIEWS = [
+  { id: 'side', label: 'Side' },
+  { id: 'toe', label: 'Toe' },
+  { id: 'heel', label: 'Heel' },
+  { id: 'sole', label: 'Sole' },
+];
+
 function ConditionGuide() {
+  const [view, setView] = useState('side');
+  const scene = useRef(null);
+  const showView = (id) => {
+    setView(id);
+    scene.current?.show(id);
+  };
+
   return (
     <section className="bg-ink text-white">
-      <div className="shell grid gap-x-16 gap-y-10 py-16 lg:grid-cols-[1fr_1.4fr] lg:py-24">
+      <div className="shell grid items-center gap-x-16 gap-y-10 py-14 lg:grid-cols-[1fr_1.35fr] lg:py-24">
         <div>
-          <h2 className="display text-[1.75rem] text-white sm:text-4xl">What the score means</h2>
-          <p className="mt-4 max-w-[42ch] text-neutral-300">
-            Thrift shoes have been worn before. The yellow score on each pair tells you how much, so
-            you know what will arrive.
+          <h2 className="display text-[2.75rem] sm:text-6xl lg:text-7xl">What the score means</h2>
+          <p className="mt-4 max-w-[40ch] text-lg text-neutral-300">
+            Thrift shoes have been worn before. The score on each pair tells you how much, so you
+            know what will arrive.
           </p>
+          <dl className="mt-7">
+            {CONDITION_GUIDE.map((row) => (
+              <div
+                key={row.grade}
+                className="flex items-center gap-6 border-t border-neutral-600 py-3 last:border-b"
+              >
+                <dt className="figure w-20 shrink-0 text-[2.5rem] sm:w-24">{row.grade}</dt>
+                <dd>
+                  <p className="text-lg font-semibold">{row.title}</p>
+                  <p className="text-neutral-300">{row.text}</p>
+                </dd>
+              </div>
+            ))}
+          </dl>
         </div>
-        <dl>
-          {CONDITION_GUIDE.map((row) => (
-            <div
-              key={row.grade}
-              className="grid grid-cols-[5.5rem_1fr] items-center gap-x-5 border-t border-neutral-600 py-4 last:border-b sm:grid-cols-[7.5rem_1fr]"
-            >
-              <dt className="figure text-4xl text-tag sm:text-5xl">{row.grade}</dt>
-              <dd>
-                <p className="text-lg font-semibold">{row.title}</p>
-                <p className="text-neutral-300">{row.text}</p>
-              </dd>
-            </div>
-          ))}
-        </dl>
+        <div>
+          <ShoeScene
+            kind="inspect"
+            still="/stills/inspect.webp"
+            sceneRef={scene}
+            onChange={setView}
+            className="relative h-[clamp(18.75rem,38vw,33.75rem)]"
+          />
+          <div role="group" aria-label="Turn the shoe" className="flex justify-center gap-1.5">
+            {SHOE_VIEWS.map(({ id, label }) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => showView(id)}
+                aria-pressed={view === id}
+                className="min-h-12 rounded-chip border border-neutral-500 px-5 font-semibold transition-colors hover:border-white focus-visible:outline-white aria-pressed:border-white aria-pressed:bg-white aria-pressed:text-ink"
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <p className="mt-3.5 text-center text-neutral-300">Drag the shoe to turn it.</p>
+        </div>
       </div>
     </section>
   );
@@ -169,8 +329,8 @@ function HowItWorks() {
       <SectionHeader title="How ordering works" />
       <ol className="grid gap-x-10 gap-y-8 md:grid-cols-3">
         {steps.map((step, index) => (
-          <li key={step.title} className="border-t-2 border-ink pt-4">
-            <span className="figure text-5xl" aria-hidden="true">
+          <li key={step.title} className="border-t border-ink pt-4">
+            <span className="figure text-6xl" aria-hidden="true">
               {index + 1}
             </span>
             <h3 className="mt-3 text-xl font-bold">{step.title}</h3>
@@ -205,22 +365,27 @@ function Newsletter() {
   };
 
   return (
-    <section className="bg-tag">
+    <section className="bg-oxblood text-white">
       <div className="shell grid items-center gap-x-16 gap-y-7 py-14 lg:grid-cols-2 lg:py-20">
         <div>
-          <h2 className="display text-[1.75rem] sm:text-4xl">Hear about new pairs first</h2>
+          <h2 className="display text-[2.75rem] sm:text-6xl lg:text-7xl">
+            Hear about new pairs first
+          </h2>
           <p className="mt-3 max-w-[44ch] text-lg leading-snug">
             Good thrift sells fast. Leave your email to hear when new shoes arrive.
           </p>
         </div>
         <div>
           {subscribed ? (
-            <p role="status" className="border-2 border-ink bg-white px-5 py-4 text-lg font-semibold">
+            <p
+              role="status"
+              className="rounded-chip bg-white px-5 py-4 text-lg font-semibold text-ink"
+            >
               You&rsquo;re on the list.
             </p>
           ) : (
             <form onSubmit={handleSubmit}>
-              <label htmlFor="newsletter-email" className="label">
+              <label htmlFor="newsletter-email" className="mb-2 block font-semibold">
                 Email address
               </label>
               <div className="flex flex-col gap-2 sm:flex-row">
@@ -231,13 +396,9 @@ function Newsletter() {
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className="field border-2 border-ink"
+                  className="field border-transparent"
                 />
-                <button
-                  type="submit"
-                  disabled={saving}
-                  className="btn btn-primary shrink-0 hover:not-disabled:bg-white"
-                >
+                <button type="submit" disabled={saving} className="btn btn-dark shrink-0">
                   {saving ? 'Saving…' : 'Sign up'}
                 </button>
               </div>
@@ -252,14 +413,15 @@ function Newsletter() {
 
 export default function HomePage() {
   const { products, loading, error, retry } = useProducts({ sort: 'newest' });
+  const types = summarizeTypes(products);
   const budget = products
     .filter((p) => p.price < BUDGET_LIMIT)
     .sort((a, b) => a.price - b.price)
-    .slice(0, 4);
+    .slice(0, 3);
 
   return (
     <>
-      <Hero products={products} />
+      <Hero types={types} />
 
       <section className="shell py-14 lg:py-20">
         <SectionHeader title="Just in" to="/new-arrivals" linkText="See everything new" />
@@ -277,18 +439,9 @@ export default function HomePage() {
         />
       </section>
 
-      <Categories products={products} />
+      <ShopByType types={types} />
 
-      {budget.length > 0 && (
-        <section className="shell py-14 lg:py-20">
-          <SectionHeader
-            title={`Under ${formatPKR(BUDGET_LIMIT)}`}
-            to="/shop?price=under-4k&sort=price-asc"
-            linkText="See all in this price range"
-          />
-          <ProductGrid products={budget} />
-        </section>
-      )}
+      {budget.length > 0 && <Budget products={budget} />}
 
       <ConditionGuide />
       <HowItWorks />
