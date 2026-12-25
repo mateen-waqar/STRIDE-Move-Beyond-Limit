@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { StorefrontContext } from './storefrontContextValue.js';
 import { useAuth } from '../hooks/useAuth.js';
 import {
@@ -9,6 +9,7 @@ import {
   removeCartItemApi,
   updateCartItemApi,
 } from '../services/cartService.js';
+import { fetchPublicProductById } from '../services/productService.js';
 import { fetchStoreSettings } from '../services/storeService.js';
 import {
   addWishlistApi,
@@ -16,6 +17,8 @@ import {
   mergeGuestWishlistApi,
   removeWishlistApi,
 } from '../services/wishlistService.js';
+import { formatPKR } from '../utils/formatters.js';
+import { getStock, pairsInBag } from '../utils/stock.js';
 
 const CART_KEY = 'stride_cart';
 const WISHLIST_KEY = 'stride_wishlist_items';
@@ -103,8 +106,54 @@ async function syncWishlist(guestItems) {
   }
 }
 
+/**
+ * Loads the products behind a guest bag or wishlist as they are now, by ID. A product that is no
+ * longer for sale maps to null. One that could not be loaded is left out, so it stays as it was.
+ */
+async function fetchCurrentProducts(ids) {
+  const current = new Map();
+  await Promise.all(
+    [...new Set(ids)].map(async (id) => {
+      try {
+        current.set(id, await fetchPublicProductById(id));
+      } catch (err) {
+        if (err.response?.status === 404) current.set(id, null);
+      }
+    })
+  );
+  return current;
+}
+
+/** Brings a guest bag up to date, and says what changed for the customer. */
+function updateGuestItems(items, current) {
+  const notices = new Set();
+  const updated = items.flatMap((item) => {
+    const product = current.get(item.productId);
+    if (product === undefined) return [item];
+    if (product === null) {
+      notices.add(`${item.name} is no longer for sale, so we took it out of your bag.`);
+      return [];
+    }
+    if (product.price !== item.price) {
+      notices.add(
+        `${product.name} is now ${formatPKR(product.price)}. It was ${formatPKR(item.price)}.`
+      );
+    }
+    return [
+      {
+        ...item,
+        name: product.name,
+        price: product.price,
+        image: product.images?.[0],
+        availableStock: getStock(product, item.size),
+      },
+    ];
+  });
+  return { items: updated, message: [...notices].join(' ') };
+}
+
 export function StorefrontProvider({ children }) {
-  const { user, isAuthenticated } = useAuth();
+  const { user, isAuthenticated, loading: isAuthLoading } = useAuth();
   const isCustomer = isAuthenticated && user?.role === 'customer';
   const customerId = isCustomer ? user.id : null;
 
@@ -115,6 +164,9 @@ export function StorefrontProvider({ children }) {
   const [accountCart, setAccountCart] = useState(null);
   const [accountWishlist, setAccountWishlist] = useState(null);
   const [cartError, setCartError] = useState('');
+  const [wishlistError, setWishlistError] = useState('');
+  // Quantities the customer has picked that the server has not confirmed yet, by item ID
+  const unsavedQuantities = useRef(new Map());
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [storeSettings, setStoreSettings] = useState(DEFAULT_STORE_SETTINGS);
 
@@ -132,19 +184,48 @@ export function StorefrontProvider({ children }) {
     refreshStoreSettings();
   }, [refreshStoreSettings]);
 
-  const isCartReady = !isCustomer || accountCart !== null;
+  const isCartReady = !isAuthLoading && (!isCustomer || accountCart !== null);
+  const isWishlistReady = !isAuthLoading && (!isCustomer || accountWishlist !== null);
   const cart = isCustomer && accountCart ? accountCart : guestCart;
   const wishlist = isCustomer && accountWishlist ? accountWishlist : guestWishlist;
 
+  /** Shows the bag the server sent, keeping quantities that are still on their way to it. */
+  const showServerCart = useCallback((serverCart) => {
+    setAccountCart(
+      (serverCart?.items || []).map((item) => ({
+        ...item,
+        quantity: unsavedQuantities.current.get(item._id) ?? item.quantity,
+      }))
+    );
+  }, []);
+
   const refreshCart = useCallback(async () => {
-    if (!isCustomer) return;
-    try {
-      const serverCart = await fetchCart();
-      setAccountCart(serverCart?.items || []);
-      setCartError('');
-    } catch {
-      // Keep current state if transient network error occurs
+    if (isCustomer) {
+      try {
+        showServerCart(await fetchCart());
+      } catch {
+        // Keep current state if transient network error occurs
+      }
+      return;
     }
+    const saved = readStorage(CART_KEY, []);
+    const current = await fetchCurrentProducts(saved.map((item) => item.productId));
+    setCartError(updateGuestItems(saved, current).message);
+    setGuestCart((prev) => updateGuestItems(prev, current).items);
+  }, [isCustomer, showServerCart]);
+
+  const refreshWishlist = useCallback(async () => {
+    if (isCustomer) return;
+    const saved = readStorage(WISHLIST_KEY, []);
+    const current = await fetchCurrentProducts(saved.map((item) => item._id || item.id));
+    setGuestWishlist((prev) =>
+      prev
+        .map((item) => {
+          const product = current.get(item._id || item.id);
+          return product === undefined ? item : product;
+        })
+        .filter(Boolean)
+    );
   }, [isCustomer]);
 
   useEffect(() => writeStorage(CART_KEY, guestCart), [guestCart]);
@@ -171,13 +252,18 @@ export function StorefrontProvider({ children }) {
         if (merged) setGuestWishlist([]);
         if (active) setAccountWishlist(items);
       })
-      .catch(() => {});
+      .catch(() => {
+        if (active) setWishlistError('We could not load your wishlist. Refresh the page to try again.');
+      });
 
+    const unsaved = unsavedQuantities.current;
     return () => {
       active = false;
+      unsaved.clear();
       setAccountCart(null);
       setAccountWishlist(null);
       setCartError('');
+      setWishlistError('');
     };
   }, [customerId]);
 
@@ -198,7 +284,7 @@ export function StorefrontProvider({ children }) {
           color: selectedColor,
           quantity,
         });
-        setAccountCart(serverCart?.items || []);
+        showServerCart(serverCart);
         return { success: true };
       } catch (err) {
         const message = err.response?.data?.message || 'Unable to add item to bag.';
@@ -207,13 +293,22 @@ export function StorefrontProvider({ children }) {
       }
     }
 
+    const stock = getStock(product, selectedSize);
+    const alreadyInBag = pairsInBag(guestCart, productId, selectedSize);
+    if (alreadyInBag + quantity > stock) {
+      const message = alreadyInBag
+        ? `Only ${stock} left in ${selectedSize}, and your bag already has ${alreadyInBag}.`
+        : `Only ${stock} left in ${selectedSize}.`;
+      return { success: false, message };
+    }
+
     const itemKey = `${productId}__${selectedSize}__${selectedColor}`;
     setGuestCart((prev) => {
       const existing = prev.find((item) => (item._id || item.key) === itemKey);
       if (existing) {
         return prev.map((item) =>
           (item._id || item.key) === itemKey
-            ? { ...item, quantity: item.quantity + quantity }
+            ? { ...item, quantity: item.quantity + quantity, availableStock: stock }
             : item
         );
       }
@@ -229,21 +324,46 @@ export function StorefrontProvider({ children }) {
           size: selectedSize,
           color: selectedColor,
           quantity,
+          availableStock: stock,
         },
       ];
     });
     return { success: true };
   };
 
+  /**
+   * Shows the new quantity at once, then saves it. Quick taps while a save is running are not
+   * lost: the latest quantity is sent when that save finishes.
+   */
+  const saveQuantity = async (itemId, quantity) => {
+    const unsaved = unsavedQuantities.current;
+    const isSaving = unsaved.has(itemId);
+    unsaved.set(itemId, quantity);
+    setAccountCart((prev) =>
+      prev.map((item) => (item._id === itemId ? { ...item, quantity } : item))
+    );
+    if (isSaving) return;
+
+    try {
+      let sent;
+      let serverCart;
+      while (unsaved.has(itemId) && unsaved.get(itemId) !== sent) {
+        sent = unsaved.get(itemId);
+        serverCart = await updateCartItemApi(itemId, sent);
+      }
+      // Gone from the list means the pair was removed, or the customer signed out, meanwhile
+      if (unsaved.delete(itemId)) showServerCart(serverCart);
+    } catch (err) {
+      if (!unsaved.delete(itemId)) return;
+      await refreshCart();
+      setCartError(err.response?.data?.message || 'Unable to update quantity.');
+    }
+  };
+
   const updateCartQuantity = async (itemIdOrKey, quantity) => {
     setCartError('');
     if (isCustomer) {
-      try {
-        const serverCart = await updateCartItemApi(itemIdOrKey, quantity);
-        setAccountCart(serverCart?.items || []);
-      } catch (err) {
-        setCartError(err.response?.data?.message || 'Unable to update quantity.');
-      }
+      await saveQuantity(itemIdOrKey, quantity);
       return;
     }
 
@@ -261,9 +381,9 @@ export function StorefrontProvider({ children }) {
   const removeFromCart = async (itemIdOrKey) => {
     setCartError('');
     if (isCustomer) {
+      unsavedQuantities.current.delete(itemIdOrKey);
       try {
-        const serverCart = await removeCartItemApi(itemIdOrKey);
-        setAccountCart(serverCart?.items || []);
+        showServerCart(await removeCartItemApi(itemIdOrKey));
       } catch (err) {
         setCartError(err.response?.data?.message || 'Unable to remove item.');
       }
@@ -275,6 +395,7 @@ export function StorefrontProvider({ children }) {
   const clearCart = async () => {
     setCartError('');
     if (isCustomer) {
+      unsavedQuantities.current.clear();
       try {
         await clearCartApi();
         setAccountCart([]);
@@ -351,6 +472,9 @@ export function StorefrontProvider({ children }) {
     clearCart,
     wishlist,
     wishlistProducts: wishlist,
+    isWishlistReady,
+    wishlistError,
+    refreshWishlist,
     toggleWishlist,
     isWishlisted,
     isSearchOpen,

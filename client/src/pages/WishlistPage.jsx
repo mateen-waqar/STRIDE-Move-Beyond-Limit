@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { formatPKR, handleImageFallback } from '../utils/formatters.js';
 import { productImage } from '../utils/images.js';
@@ -8,9 +8,32 @@ import Notice from '../components/ui/Notice.jsx';
 import PageHeader from '../components/ui/PageHeader.jsx';
 
 export default function WishlistPage() {
-  const { wishlistProducts, toggleWishlist, addToCart } = useStorefront();
+  const {
+    wishlistProducts,
+    isWishlistReady,
+    wishlistError,
+    refreshWishlist,
+    toggleWishlist,
+    addToCart,
+  } = useStorefront();
   const [selectedSizes, setSelectedSizes] = useState({});
   const [feedback, setFeedback] = useState('');
+
+  useEffect(() => {
+    if (isWishlistReady) refreshWishlist();
+  }, [isWishlistReady, refreshWishlist]);
+
+  if (!isWishlistReady) {
+    return (
+      <div className="shell py-12">
+        {wishlistError ? (
+          <Notice>{wishlistError}</Notice>
+        ) : (
+          <p role="status">Loading your wishlist…</p>
+        )}
+      </div>
+    );
+  }
 
   const handleMoveToBag = async (product) => {
     const productId = product._id || product.id;
