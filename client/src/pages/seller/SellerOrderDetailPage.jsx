@@ -1,12 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
-import {
-  fetchSellerOrderById,
-  updateSellerOrderStatus,
-} from '../../services/sellerService.js';
-import { formatPKR } from '../../utils/formatters.js';
+import { fetchSellerOrderById, updateSellerOrderStatus } from '../../services/sellerService.js';
+import { formatDate, formatPKR, formatShipping, pluralize } from '../../utils/formatters.js';
 import OrderStatusTimeline from '../../components/OrderStatusTimeline.jsx';
+import Notice from '../../components/ui/Notice.jsx';
+import StatusBadge from '../../components/ui/StatusBadge.jsx';
 
 export default function SellerOrderDetailPage() {
   const { id } = useParams();
@@ -54,7 +53,7 @@ export default function SellerOrderDetailPage() {
       setAllowedTransitions(transitions);
       setNextStatus(transitions[0] || '');
       setReason('');
-      setSuccess(res.message || 'Order status updated.');
+      setSuccess(res.message || 'Order updated.');
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to update status.');
     } finally {
@@ -64,18 +63,16 @@ export default function SellerOrderDetailPage() {
 
   if (loading) {
     return (
-      <div className="border border-neutral-200 bg-white p-12 text-center text-xs text-neutral-500 uppercase">
-        Loading order details...
-      </div>
+      <div className="panel p-12 text-center text-[15px] text-body">Loading order details…</div>
     );
   }
 
   if (!order) {
     return (
-      <div className="border border-red-200 bg-white p-8">
-        <p className="text-sm font-semibold text-red-700">{error || 'Order not found.'}</p>
-        <Link to="/seller/orders" className="mt-4 inline-block text-xs underline">
-          Back to Orders
+      <div className="space-y-4">
+        <Notice>{error || 'Order not found.'}</Notice>
+        <Link to="/seller/orders" className="link">
+          All orders
         </Link>
       </div>
     );
@@ -86,45 +83,19 @@ export default function SellerOrderDetailPage() {
   return (
     <div className="space-y-6">
       <div>
-        <Link
-          to="/seller/orders"
-          className="inline-flex items-center gap-1.5 text-xs text-neutral-500 hover:text-neutral-950"
-        >
+        <Link to="/seller/orders" className="link inline-flex min-h-11 items-center gap-2">
           <ArrowLeft className="h-3.5 w-3.5" />
-          Back to Orders
+          All orders
         </Link>
-        <div className="mt-2 flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <h1 className="font-mono text-2xl font-semibold text-neutral-950">
-              {order.orderNumber}
-            </h1>
-            <p className="mt-1 text-xs text-neutral-500">
-              Placed on{' '}
-              {new Date(order.createdAt).toLocaleString('en-PK', {
-                year: 'numeric',
-                month: 'short',
-                day: 'numeric',
-                hour: '2-digit',
-                minute: '2-digit',
-              })}
-            </p>
-          </div>
-          <span className="bg-neutral-950 px-3.5 py-1.5 text-[11px] font-semibold tracking-[0.14em] text-white uppercase">
-            {order.orderStatus}
-          </span>
-        </div>
+        <h1 className="display mt-3 text-4xl break-words sm:text-[3.25rem]">{order.orderNumber}</h1>
+        <p className="mt-3 flex flex-wrap items-center gap-3 text-body">
+          <StatusBadge status={order.orderStatus} />
+          Placed {formatDate(order.createdAt, { time: true })}
+        </p>
       </div>
 
-      {error && (
-        <div className="border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">
-          {error}
-        </div>
-      )}
-      {success && (
-        <div className="border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs text-emerald-800">
-          {success}
-        </div>
-      )}
+      {error && <Notice>{error}</Notice>}
+      {success && <Notice tone="success">{success}</Notice>}
 
       <OrderStatusTimeline
         currentStatus={order.orderStatus}
@@ -134,49 +105,37 @@ export default function SellerOrderDetailPage() {
 
       <div className="grid gap-6 lg:grid-cols-3">
         {/* Items */}
-        <div className="border border-neutral-200 bg-white p-6 lg:col-span-2">
-          <h2 className="text-xs font-semibold tracking-[0.16em] text-neutral-950 uppercase">
-            Ordered Products
-          </h2>
-          <div className="mt-5 divide-y divide-neutral-100">
+        <div className="panel p-6 lg:col-span-2">
+          <h2 className="panel-title">Shoes to send</h2>
+          <div className="mt-5 divide-y divide-line">
             {order.items.map((item, idx) => (
               <div key={`${item.product}-${idx}`} className="flex gap-4 py-4 first:pt-0">
-                <img
-                  src={item.image}
-                  alt={item.name}
-                  className="h-20 w-16 bg-neutral-100 object-cover"
-                />
+                <img src={item.image} alt={item.name} className="h-20 w-16 bg-photo object-cover" />
                 <div className="flex flex-1 justify-between gap-4">
                   <div>
-                    <p className="text-sm font-medium text-neutral-950">{item.name}</p>
-                    <p className="mt-1 text-xs text-neutral-500">
-                      {item.color} &bull; {item.size} &bull; Qty {item.quantity}
+                    <p className="text-base font-medium text-ink">{item.name}</p>
+                    <p className="mt-1 text-[15px] text-body">
+                      {item.size}, {item.color}, {pluralize(item.quantity, 'pair')}
                     </p>
-                    <p className="mt-1 text-xs text-neutral-500">
-                      Snapshot Price: {formatPKR(item.price)}
-                    </p>
+                    <p className="mt-1 text-[15px] text-body">{formatPKR(item.price)} each</p>
                   </div>
-                  <p className="text-sm font-semibold text-neutral-950">
-                    {formatPKR(item.lineTotal)}
-                  </p>
+                  <p className="text-base font-semibold text-ink">{formatPKR(item.lineTotal)}</p>
                 </div>
               </div>
             ))}
           </div>
 
-          <dl className="mt-6 space-y-2 border-t border-neutral-200 pt-4 text-xs">
-            <div className="flex justify-between text-neutral-600">
-              <dt>Subtotal</dt>
-              <dd className="font-medium text-neutral-950">{formatPKR(order.subtotal)}</dd>
+          <dl className="mt-6 space-y-2 border-t border-line pt-4 text-[15px]">
+            <div className="flex justify-between text-body">
+              <dt>Shoes</dt>
+              <dd className="font-medium text-ink">{formatPKR(order.subtotal)}</dd>
             </div>
-            <div className="flex justify-between text-neutral-600">
-              <dt>Shipping Fee</dt>
-              <dd className="font-medium text-neutral-950">
-                {order.shippingFee === 0 ? 'Complimentary' : formatPKR(order.shippingFee)}
-              </dd>
+            <div className="flex justify-between text-body">
+              <dt>Delivery</dt>
+              <dd className="font-medium text-ink">{formatShipping(order.shippingFee)}</dd>
             </div>
-            <div className="flex justify-between border-t border-neutral-200 pt-2 text-sm font-semibold text-neutral-950">
-              <dt>Grand Total</dt>
+            <div className="flex justify-between border-t border-line pt-2 text-base font-semibold text-ink">
+              <dt>Total</dt>
               <dd>{formatPKR(order.total)}</dd>
             </div>
           </dl>
@@ -184,22 +143,20 @@ export default function SellerOrderDetailPage() {
 
         {/* Right Column: Workflow + Customer + Payment */}
         <div className="space-y-6">
-          <form onSubmit={handleStatusUpdate} className="border border-neutral-200 bg-white p-6">
-            <h2 className="text-xs font-semibold tracking-[0.16em] text-neutral-950 uppercase">
-              Update Status
-            </h2>
+          <form onSubmit={handleStatusUpdate} className="panel p-6">
+            <h2 className="panel-title">Move this order on</h2>
 
             {allowedTransitions.length === 0 ? (
-              <p className="mt-3 text-xs text-neutral-500">
-                No further status transitions are available for a{' '}
-                <span className="font-semibold uppercase">{order.orderStatus}</span> order.
+              <p className="mt-3 text-[15px] text-body">
+                This order is {order.orderStatus}. There is nothing left to do.
               </p>
             ) : (
               <div className="mt-4 space-y-3">
                 <select
                   value={nextStatus}
+                  aria-label="New stage"
                   onChange={(e) => setNextStatus(e.target.value)}
-                  className="w-full border border-neutral-300 bg-white px-3 py-2 text-xs font-medium capitalize focus:border-neutral-950 focus:outline-none"
+                  className="field capitalize"
                 >
                   {allowedTransitions.map((st) => (
                     <option key={st} value={st}>
@@ -211,32 +168,27 @@ export default function SellerOrderDetailPage() {
                 <input
                   type="text"
                   value={reason}
+                  aria-label="Note"
                   onChange={(e) => setReason(e.target.value)}
                   placeholder={
                     nextStatus === 'cancelled'
-                      ? 'Cancellation reason (optional)'
-                      : 'Status note (optional)'
+                      ? 'Reason (optional)'
+                      : 'Note for the customer (optional)'
                   }
-                  className="w-full border border-neutral-300 px-3 py-2 text-xs focus:border-neutral-950 focus:outline-none"
+                  className="field"
                 />
 
-                <button
-                  type="submit"
-                  disabled={updating}
-                  className="w-full bg-neutral-950 py-2.5 text-xs font-semibold tracking-[0.14em] text-white uppercase hover:bg-neutral-800 disabled:opacity-50"
-                >
-                  {updating ? 'Updating...' : 'Apply Status'}
+                <button type="submit" disabled={updating} className="btn btn-primary w-full">
+                  {updating ? 'Updating…' : 'Update order'}
                 </button>
               </div>
             )}
           </form>
 
-          <div className="border border-neutral-200 bg-white p-6 text-xs">
-            <h2 className="font-semibold tracking-[0.16em] text-neutral-950 uppercase">
-              Customer &amp; Shipping
-            </h2>
-            <div className="mt-4 space-y-1.5 text-neutral-700">
-              <p className="font-semibold text-neutral-950">{addr.fullName}</p>
+          <div className="panel p-6 text-[15px]">
+            <h2 className="panel-title">Deliver to</h2>
+            <div className="mt-4 space-y-1.5 text-body">
+              <p className="font-semibold text-ink">{addr.fullName}</p>
               <p>{addr.email}</p>
               <p>{addr.phone}</p>
               <p className="pt-2">{addr.address}</p>
@@ -246,18 +198,18 @@ export default function SellerOrderDetailPage() {
             </div>
           </div>
 
-          <div className="border border-neutral-200 bg-white p-6 text-xs">
-            <h2 className="font-semibold tracking-[0.16em] text-neutral-950 uppercase">
-              Payment
-            </h2>
+          <div className="panel p-6 text-[15px]">
+            <h2 className="panel-title">Payment</h2>
             <dl className="mt-3 space-y-2">
               <div className="flex justify-between">
-                <dt className="text-neutral-500">Method</dt>
-                <dd className="font-medium text-neutral-950">{order.paymentMethod}</dd>
+                <dt className="text-body">Method</dt>
+                <dd className="font-medium text-ink">
+                  {order.paymentMethod === 'COD' ? 'Cash on delivery' : order.paymentMethod}
+                </dd>
               </div>
               <div className="flex justify-between">
-                <dt className="text-neutral-500">Payment Status</dt>
-                <dd className="font-medium text-neutral-950 uppercase">{order.paymentStatus}</dd>
+                <dt className="text-body">Status</dt>
+                <dd className="font-medium text-ink capitalize">{order.paymentStatus}</dd>
               </div>
             </dl>
           </div>

@@ -1,28 +1,48 @@
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { AlertCircle, RefreshCw, SlidersHorizontal, X } from 'lucide-react';
-import { fetchPublicCategories, fetchPublicProducts } from '../services/productService.js';
+import { SlidersHorizontal, X } from 'lucide-react';
+import { PRICE_RANGES } from '../data/products.js';
+import { fetchPublicCategories } from '../services/productService.js';
+import { useProducts } from '../hooks/useProducts.js';
+import { pluralize } from '../utils/formatters.js';
 import FilterSidebar from '../components/FilterSidebar.jsx';
-import ProductCard from '../components/ProductCard.jsx';
-import QuickViewModal from '../components/QuickViewModal.jsx';
+import ProductGrid from '../components/ProductGrid.jsx';
+import SortSelect from '../components/SortSelect.jsx';
+import Dialog from '../components/ui/Dialog.jsx';
+import EmptyState from '../components/ui/EmptyState.jsx';
+import PageHeader from '../components/ui/PageHeader.jsx';
+
+const FILTER_NAMES = ['size', 'category', 'price', 'color', 'stock'];
+
+function toApiParams(filters, sort) {
+  const range = PRICE_RANGES.find((r) => r.id === filters.price);
+  return {
+    sort,
+    ...(filters.category && { category: filters.category }),
+    ...(filters.size && { size: filters.size }),
+    ...(filters.color && { color: filters.color }),
+    ...(filters.stock && { inStock: 'true' }),
+    ...(range?.minPrice && { minPrice: range.minPrice }),
+    ...(range?.maxPrice && { maxPrice: range.maxPrice }),
+  };
+}
+
+function describeFilter(name, value) {
+  if (name === 'price') return PRICE_RANGES.find((r) => r.id === value)?.label;
+  if (name === 'stock') return 'In stock';
+  return value;
+}
 
 export default function ShopPage() {
+  // Filters live in the address, so a filtered page can be shared and survives going back
   const [searchParams, setSearchParams] = useSearchParams();
-  const selectedCategory = searchParams.get('category') || 'All';
-
-  const [selectedSize, setSelectedSize] = useState('');
-  const [selectedColor, setSelectedColor] = useState('');
-  const [selectedPrice, setSelectedPrice] = useState('all');
-  const [inStockOnly, setInStockOnly] = useState(false);
-  const [sortBy, setSortBy] = useState('featured');
-  const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
-  const [quickViewProduct, setQuickViewProduct] = useState(null);
-
   const [categories, setCategories] = useState([]);
-  const [products, setProducts] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  const [reloadKey, setReloadKey] = useState(0);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+
+  const filters = Object.fromEntries(FILTER_NAMES.map((n) => [n, searchParams.get(n) || '']));
+  const sort = searchParams.get('sort') || 'featured';
+  const active = FILTER_NAMES.filter((n) => filters[n] && describeFilter(n, filters[n]));
+  const { products, loading, error, retry } = useProducts(toApiParams(filters, sort));
 
   useEffect(() => {
     fetchPublicCategories()
@@ -30,227 +50,113 @@ export default function ShopPage() {
       .catch(() => {});
   }, []);
 
-  useEffect(() => {
-    let active = true;
-    const params = { sort: sortBy };
-    if (selectedCategory !== 'All') params.category = selectedCategory;
-    if (selectedSize) params.size = selectedSize;
-    if (selectedColor) params.color = selectedColor;
-    if (inStockOnly) params.inStock = 'true';
-    if (selectedPrice === 'under-4k') params.maxPrice = 3999;
-    if (selectedPrice === '4k-6k') {
-      params.minPrice = 4000;
-      params.maxPrice = 6000;
-    }
-    if (selectedPrice === 'above-6k') params.minPrice = 6001;
-
-    fetchPublicProducts(params)
-      .then((items) => {
-        if (active) {
-          setProducts(items);
-          setError('');
-        }
-      })
-      .catch((err) => {
-        if (active) {
-          setError(err.response?.data?.message || 'Unable to load products from the server.');
-          setProducts([]);
-        }
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [selectedCategory, selectedSize, selectedColor, selectedPrice, inStockOnly, sortBy, reloadKey]);
-
-  const retryLoad = () => {
-    setLoading(true);
-    setError('');
-    setReloadKey((k) => k + 1);
+  const setParam = (name, value) => {
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (value) next.set(name, value);
+        else next.delete(name);
+        return next;
+      },
+      { replace: true, preventScrollReset: true }
+    );
   };
 
-  const handleCategoryChange = (category) => {
-    const next = new URLSearchParams(searchParams);
-    if (category === 'All') {
-      next.delete('category');
-    } else {
-      next.set('category', category);
-    }
-    setSearchParams(next, { replace: true });
-  };
+  const clearFilters = () =>
+    setSearchParams(sort === 'featured' ? {} : { sort }, { replace: true });
 
-  const resetFilters = () => {
-    setSelectedSize('');
-    setSelectedColor('');
-    setSelectedPrice('all');
-    setInStockOnly(false);
-    setSortBy('featured');
-    const next = new URLSearchParams(searchParams);
-    next.delete('category');
-    setSearchParams(next, { replace: true });
-  };
+  const title = `${filters.category || 'All shoes'}${filters.size ? ` in ${filters.size}` : ''}`;
+  const sidebar = <FilterSidebar categories={categories} filters={filters} onChange={setParam} />;
 
   return (
-    <div className="bg-white">
-      <section className="border-b border-neutral-200 bg-neutral-50 py-12">
-        <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-          <p className="text-[11px] font-semibold tracking-[0.22em] text-neutral-500 uppercase">
-            STRIDE Men&rsquo;s Catalog
+    <div className="shell py-8 lg:py-12">
+      <PageHeader title={title} />
+
+      <div className="flex flex-wrap items-center justify-between gap-3 py-5">
+        <div className="flex items-center gap-4">
+          <button type="button" onClick={() => setFiltersOpen(true)} className="btn lg:hidden">
+            <SlidersHorizontal className="h-5 w-5" aria-hidden="true" />
+            Filters{active.length > 0 && ` (${active.length})`}
+          </button>
+          <p role="status" className="hidden text-body sm:block">
+            {loading ? 'Loading…' : pluralize(products.length, 'style')}
           </p>
-          <h1 className="mt-2 text-3xl font-semibold tracking-tight text-neutral-950 sm:text-4xl">
-            {selectedCategory === 'All' ? "All Men's Footwear" : `Men's ${selectedCategory}`}
-          </h1>
-          <p className="mt-2 max-w-xl text-sm text-neutral-600">
-            Explore men&rsquo;s Sneakers, Boots, and Joggers engineered for precision and daily
-            wear.
-          </p>
         </div>
-      </section>
-
-      <div className="mx-auto max-w-7xl px-4 py-10 sm:px-6 lg:px-8">
-        <div className="mb-8 flex flex-wrap items-center justify-between gap-4 border-b border-neutral-200 pb-4">
-          <div className="flex items-center gap-4">
-            <button
-              type="button"
-              onClick={() => setMobileFiltersOpen(true)}
-              className="inline-flex items-center gap-2 border border-neutral-300 px-3.5 py-2 text-xs font-medium text-neutral-900 lg:hidden"
-            >
-              <SlidersHorizontal className="h-3.5 w-3.5" />
-              Filters
-            </button>
-            <p className="text-xs text-neutral-500">
-              Showing <span className="font-semibold text-neutral-950">{products.length}</span>{' '}
-              {products.length === 1 ? 'silhouette' : 'silhouettes'}
-            </p>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <label htmlFor="sort-select" className="text-xs text-neutral-500">
-              Sort:
-            </label>
-            <select
-              id="sort-select"
-              value={sortBy}
-              onChange={(e) => setSortBy(e.target.value)}
-              className="border border-neutral-300 bg-white px-3 py-2 text-xs font-medium text-neutral-950 focus:border-neutral-950 focus:outline-none"
-            >
-              <option value="featured">Featured</option>
-              <option value="newest">Newest</option>
-              <option value="price-asc">Price: Low to High</option>
-              <option value="price-desc">Price: High to Low</option>
-            </select>
-          </div>
-        </div>
-
-        <div className="grid gap-10 lg:grid-cols-[240px_1fr]">
-          <div className="hidden lg:block">
-            <FilterSidebar
-              categories={categories}
-              selectedCategory={selectedCategory}
-              onCategoryChange={handleCategoryChange}
-              selectedSize={selectedSize}
-              onSizeChange={setSelectedSize}
-              selectedColor={selectedColor}
-              onColorChange={setSelectedColor}
-              selectedPrice={selectedPrice}
-              onPriceChange={setSelectedPrice}
-              inStockOnly={inStockOnly}
-              onInStockChange={setInStockOnly}
-              onReset={resetFilters}
-            />
-          </div>
-
-          <div>
-            {loading ? (
-              <div className="grid gap-6 sm:grid-cols-2 xl:grid-cols-3">
-                {[1, 2, 3, 4, 5, 6].map((n) => (
-                  <div key={n} className="aspect-[4/5] animate-pulse bg-neutral-100" />
-                ))}
-              </div>
-            ) : error ? (
-              <div className="border border-red-200 bg-red-50 px-6 py-12 text-center">
-                <AlertCircle className="mx-auto h-6 w-6 text-red-600" />
-                <p className="mt-3 text-sm font-medium text-red-800">{error}</p>
-                <button
-                  type="button"
-                  onClick={retryLoad}
-                  className="mt-4 inline-flex items-center gap-2 bg-neutral-950 px-5 py-2.5 text-xs font-semibold text-white uppercase"
-                >
-                  <RefreshCw className="h-3.5 w-3.5" />
-                  Retry
-                </button>
-              </div>
-            ) : products.length === 0 ? (
-              <div className="border border-neutral-200 bg-neutral-50 px-6 py-16 text-center">
-                <p className="text-sm font-medium text-neutral-950">
-                  No footwear matches your active filters.
-                </p>
-                <p className="mt-1 text-xs text-neutral-500">
-                  Try clearing one or more filters or publish active products from the Seller Console.
-                </p>
-                <button
-                  type="button"
-                  onClick={resetFilters}
-                  className="mt-5 bg-neutral-950 px-5 py-2.5 text-xs font-semibold tracking-[0.16em] text-white uppercase hover:bg-neutral-800"
-                >
-                  Clear All Filters
-                </button>
-              </div>
-            ) : (
-              <div className="grid gap-x-6 gap-y-10 sm:grid-cols-2 xl:grid-cols-3">
-                {products.map((product) => (
-                  <ProductCard
-                    key={product._id}
-                    product={product}
-                    onQuickView={setQuickViewProduct}
-                  />
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
+        <SortSelect value={sort} onChange={(value) => setParam('sort', value)} />
       </div>
 
-      {mobileFiltersOpen && (
-        <div className="fixed inset-0 z-50 flex bg-black/50 lg:hidden">
-          <div className="h-full w-80 max-w-full overflow-y-auto bg-white p-6">
-            <div className="mb-4 flex items-center justify-between">
-              <span className="text-xs font-semibold tracking-[0.18em] uppercase">Refine</span>
+      {active.length > 0 && (
+        <ul className="mb-6 flex flex-wrap items-center gap-2" aria-label="Filters in use">
+          {active.map((name) => (
+            <li key={name}>
               <button
                 type="button"
-                onClick={() => setMobileFiltersOpen(false)}
-                aria-label="Close filters"
+                onClick={() => setParam(name, '')}
+                aria-label={`Remove filter: ${describeFilter(name, filters[name])}`}
+                className="flex min-h-10 items-center gap-2 rounded-chip bg-ink px-3 font-semibold text-white hover:opacity-80"
               >
-                <X className="h-5 w-5" />
+                {describeFilter(name, filters[name])}
+                <X className="h-4 w-4" aria-hidden="true" />
               </button>
-            </div>
-            <FilterSidebar
-              categories={categories}
-              selectedCategory={selectedCategory}
-              onCategoryChange={handleCategoryChange}
-              selectedSize={selectedSize}
-              onSizeChange={setSelectedSize}
-              selectedColor={selectedColor}
-              onColorChange={setSelectedColor}
-              selectedPrice={selectedPrice}
-              onPriceChange={setSelectedPrice}
-              inStockOnly={inStockOnly}
-              onInStockChange={setInStockOnly}
-              onReset={resetFilters}
-            />
-          </div>
-          <div className="flex-1" onClick={() => setMobileFiltersOpen(false)} />
-        </div>
+            </li>
+          ))}
+          <li>
+            <button type="button" onClick={clearFilters} className="link min-h-10 px-2">
+              Clear all
+            </button>
+          </li>
+        </ul>
       )}
 
-      {quickViewProduct && (
-        <QuickViewModal
-          product={quickViewProduct}
-          onClose={() => setQuickViewProduct(null)}
+      <div className="grid gap-12 lg:grid-cols-[15rem_minmax(0,1fr)]">
+        <aside aria-label="Filters" className="hidden lg:block">
+          {sidebar}
+        </aside>
+        <ProductGrid
+          columns={3}
+          products={products}
+          loading={loading}
+          error={error}
+          onRetry={retry}
+          empty={
+            <EmptyState
+              title="No pairs match"
+              text="Try another size or remove a filter. New shoes are added as they come in."
+              action="Clear filters"
+              onAction={clearFilters}
+            />
+          }
         />
+      </div>
+
+      {filtersOpen && (
+        <Dialog
+          label="Filters"
+          onClose={() => setFiltersOpen(false)}
+          className="m-0 h-dvh w-[min(24rem,100vw)]"
+        >
+          <div className="flex h-full flex-col">
+            <h2 className="display border-b border-line px-5 py-4 text-3xl">Filters</h2>
+            <div className="flex-1 overflow-y-auto px-5 pt-1 pb-6">{sidebar}</div>
+            <div className="flex gap-2 border-t border-line p-4">
+              <button
+                type="button"
+                onClick={clearFilters}
+                disabled={active.length === 0}
+                className="btn"
+              >
+                Clear
+              </button>
+              <button
+                type="button"
+                onClick={() => setFiltersOpen(false)}
+                className="btn btn-primary flex-1"
+              >
+                {loading ? 'Loading…' : `Show ${pluralize(products.length, 'style')}`}
+              </button>
+            </div>
+          </div>
+        </Dialog>
       )}
     </div>
   );

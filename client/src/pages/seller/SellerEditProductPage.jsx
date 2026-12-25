@@ -7,6 +7,7 @@ import {
   updateProduct,
 } from '../../services/sellerService.js';
 import ProductForm from '../../components/seller/ProductForm.jsx';
+import Notice from '../../components/ui/Notice.jsx';
 
 export default function SellerEditProductPage() {
   const { id } = useParams();
@@ -42,7 +43,7 @@ export default function SellerEditProductPage() {
     try {
       const res = await updateProduct(id, payload);
       setProduct(res.product);
-      setSuccess('Product updated successfully.');
+      setSuccess('Product saved.');
       setTimeout(() => navigate('/seller/products'), 800);
     } catch (err) {
       setError(err.response?.data?.message || 'Failed to update product.');
@@ -54,41 +55,26 @@ export default function SellerEditProductPage() {
   return (
     <div className="space-y-6">
       <div>
-        <Link
-          to="/seller/products"
-          className="inline-flex items-center gap-1.5 text-xs text-neutral-500 hover:text-neutral-950"
-        >
+        <Link to="/seller/products" className="link inline-flex min-h-11 items-center gap-2">
           <ArrowLeft className="h-3.5 w-3.5" />
-          Back to Products
+          All products
         </Link>
-        <h1 className="mt-2 text-2xl font-semibold tracking-tight text-neutral-950">
-          Edit Product
-        </h1>
+        <h1 className="display text-[2.75rem] sm:text-[3.25rem]">Edit product</h1>
       </div>
 
-      {error && (
-        <div className="border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">
-          {error}
-        </div>
-      )}
+      {error && <Notice>{error}</Notice>}
 
-      {success && (
-        <div className="border border-emerald-200 bg-emerald-50 px-4 py-3 text-xs text-emerald-800">
-          {success}
-        </div>
-      )}
+      {success && <Notice tone="success">{success}</Notice>}
 
       {loading ? (
-        <div className="border border-neutral-200 bg-white p-12 text-center text-xs text-neutral-500 uppercase">
-          Loading product...
-        </div>
+        <div className="panel p-12 text-center text-[15px] text-body">Loading product…</div>
       ) : product ? (
         <ProductForm
           initialData={product}
           categories={categories}
           onSubmit={handleSubmit}
           submitting={submitting}
-          submitLabel="Update Product"
+          submitLabel="Save changes"
         />
       ) : null}
     </div>

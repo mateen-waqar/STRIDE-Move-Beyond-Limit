@@ -1,26 +1,20 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
-import { Eye, Search } from 'lucide-react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { Search } from 'lucide-react';
 import { fetchSellerOrders } from '../../services/sellerService.js';
 import { formatPKR } from '../../utils/formatters.js';
-
-const STATUS_BADGE = {
-  pending: 'bg-amber-50 text-amber-700',
-  confirmed: 'bg-sky-50 text-sky-700',
-  processing: 'bg-indigo-50 text-indigo-700',
-  shipped: 'bg-neutral-900 text-white',
-  delivered: 'bg-emerald-50 text-emerald-700',
-  cancelled: 'bg-red-50 text-red-700',
-};
+import Notice from '../../components/ui/Notice.jsx';
+import StatusBadge from '../../components/ui/StatusBadge.jsx';
 
 export default function SellerOrdersPage() {
+  const [searchParams] = useSearchParams();
   const [orders, setOrders] = useState([]);
   const [pagination, setPagination] = useState({ page: 1, totalPages: 1, totalCount: 0 });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
   const [search, setSearch] = useState('');
-  const [status, setStatus] = useState('all');
+  const [status, setStatus] = useState(searchParams.get('status') || 'all');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [sort, setSort] = useState('newest');
@@ -58,16 +52,13 @@ export default function SellerOrdersPage() {
   return (
     <div className="space-y-6">
       <div>
-        <p className="text-[11px] font-semibold tracking-[0.2em] text-neutral-500 uppercase">
-          Fulfillment
-        </p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight text-neutral-950">Orders</h1>
+        <h1 className="display text-[2.75rem] sm:text-[3.25rem]">Orders</h1>
       </div>
 
       {/* Filters */}
-      <div className="grid gap-3 border border-neutral-200 bg-white p-4 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="grid gap-3 panel p-4 sm:grid-cols-2 lg:grid-cols-5">
         <div className="relative">
-          <Search className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-neutral-400" />
+          <Search className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-body" />
           <input
             type="text"
             value={search}
@@ -75,20 +66,22 @@ export default function SellerOrdersPage() {
               setPage(1);
               setSearch(e.target.value);
             }}
-            placeholder="Order # or customer..."
-            className="w-full border border-neutral-300 py-2 pr-3 pl-9 text-xs focus:border-neutral-950 focus:outline-none"
+            aria-label="Search orders"
+            placeholder="Order number or customer"
+            className="field pr-3 pl-9"
           />
         </div>
 
         <select
           value={status}
+          aria-label="Stage"
           onChange={(e) => {
             setPage(1);
             setStatus(e.target.value);
           }}
-          className="border border-neutral-300 bg-white px-3 py-2 text-xs focus:border-neutral-950 focus:outline-none"
+          className="field"
         >
-          <option value="all">All Statuses</option>
+          <option value="all">All stages</option>
           <option value="pending">Pending</option>
           <option value="confirmed">Confirmed</option>
           <option value="processing">Processing</option>
@@ -104,8 +97,8 @@ export default function SellerOrdersPage() {
             setPage(1);
             setStartDate(e.target.value);
           }}
-          aria-label="Start date"
-          className="border border-neutral-300 px-3 py-2 text-xs focus:border-neutral-950 focus:outline-none"
+          aria-label="From date"
+          className="field"
         />
 
         <input
@@ -115,101 +108,80 @@ export default function SellerOrdersPage() {
             setPage(1);
             setEndDate(e.target.value);
           }}
-          aria-label="End date"
-          className="border border-neutral-300 px-3 py-2 text-xs focus:border-neutral-950 focus:outline-none"
+          aria-label="To date"
+          className="field"
         />
 
         <select
           value={sort}
+          aria-label="Sort"
           onChange={(e) => {
             setPage(1);
             setSort(e.target.value);
           }}
-          className="border border-neutral-300 bg-white px-3 py-2 text-xs focus:border-neutral-950 focus:outline-none"
+          className="field"
         >
-          <option value="newest">Sort: Newest</option>
-          <option value="oldest">Sort: Oldest</option>
+          <option value="newest">Newest first</option>
+          <option value="oldest">Oldest first</option>
         </select>
       </div>
 
-      {error && (
-        <div className="border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">
-          {error}
-        </div>
-      )}
+      {error && <Notice>{error}</Notice>}
 
       {/* Table */}
-      <div className="overflow-x-auto border border-neutral-200 bg-white">
+      <div className="overflow-x-auto panel">
         {loading ? (
-          <div className="p-12 text-center text-xs tracking-[0.16em] text-neutral-500 uppercase">
-            Loading orders...
-          </div>
+          <div className="p-12 text-center text-[15px] text-body">Loading orders…</div>
         ) : orders.length === 0 ? (
-          <div className="p-12 text-center text-xs text-neutral-500">
-            No orders match your current filters.
+          <div className="p-12 text-center text-[15px] text-body">
+            No orders match. Try other filters.
           </div>
         ) : (
-          <table className="w-full min-w-[820px] text-left text-xs">
-            <thead className="border-b border-neutral-200 bg-neutral-50 text-[11px] font-semibold tracking-[0.12em] text-neutral-500 uppercase">
+          <table className="data-table min-w-[820px]">
+            <thead>
               <tr>
-                <th className="px-5 py-3.5">Order #</th>
-                <th className="px-5 py-3.5">Customer</th>
-                <th className="px-5 py-3.5">Date</th>
-                <th className="px-5 py-3.5">Items</th>
-                <th className="px-5 py-3.5">Total</th>
-                <th className="px-5 py-3.5">Payment</th>
-                <th className="px-5 py-3.5">Status</th>
-                <th className="px-5 py-3.5 text-right">Action</th>
+                <th>Order</th>
+                <th>Customer</th>
+                <th>Date</th>
+                <th>Pairs</th>
+                <th>Total</th>
+                <th>Payment</th>
+                <th>Stage</th>
+                <th>
+                  <span className="sr-only">Open</span>
+                </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-neutral-100">
+            <tbody>
               {orders.map((order) => (
-                <tr key={order._id} className="hover:bg-neutral-50/70">
-                  <td className="px-5 py-4 font-mono font-semibold text-neutral-950">
-                    {order.orderNumber}
-                  </td>
-                  <td className="px-5 py-4">
-                    <p className="font-medium text-neutral-950">
+                <tr key={order._id}>
+                  <td className="font-semibold whitespace-nowrap">{order.orderNumber}</td>
+                  <td>
+                    <p className="font-medium text-ink">
                       {order.shippingAddress?.fullName || order.user?.name}
                     </p>
-                    <p className="text-[11px] text-neutral-500">
+                    <p className="text-sm text-body">
                       {order.shippingAddress?.email || order.user?.email}
                     </p>
                   </td>
-                  <td className="px-5 py-4 text-neutral-600">
+                  <td className="text-body">
                     {new Date(order.createdAt).toLocaleDateString('en-PK', {
                       year: 'numeric',
                       month: 'short',
                       day: 'numeric',
                     })}
                   </td>
-                  <td className="px-5 py-4 text-neutral-700">
-                    {order.items.reduce((s, i) => s + i.quantity, 0)}
+                  <td className="text-body">{order.items.reduce((s, i) => s + i.quantity, 0)}</td>
+                  <td className="font-semibold whitespace-nowrap">{formatPKR(order.total)}</td>
+                  <td>
+                    <span className="text-ink">{order.paymentMethod}</span>
+                    <span className="ml-1.5 text-[13px] text-body">({order.paymentStatus})</span>
                   </td>
-                  <td className="px-5 py-4 font-semibold text-neutral-950">
-                    {formatPKR(order.total)}
+                  <td>
+                    <StatusBadge status={order.orderStatus} />
                   </td>
-                  <td className="px-5 py-4">
-                    <span className="text-neutral-900">{order.paymentMethod}</span>
-                    <span className="ml-1.5 text-[10px] text-neutral-500 uppercase">
-                      ({order.paymentStatus})
-                    </span>
-                  </td>
-                  <td className="px-5 py-4">
-                    <span
-                      className={`inline-block px-2.5 py-0.5 text-[10px] font-semibold uppercase ${
-                        STATUS_BADGE[order.orderStatus] || 'bg-neutral-100 text-neutral-700'
-                      }`}
-                    >
-                      {order.orderStatus}
-                    </span>
-                  </td>
-                  <td className="px-5 py-4 text-right">
-                    <Link
-                      to={`/seller/orders/${order._id}`}
-                      className="inline-flex items-center gap-1 border border-neutral-300 px-3 py-1.5 text-[11px] font-medium text-neutral-900 hover:border-neutral-950"
-                    >
-                      <Eye className="h-3.5 w-3.5" />
+                  <td className="text-right">
+                    <Link to={`/seller/orders/${order._id}`} className="btn btn-sm">
                       View
                     </Link>
                   </td>
@@ -222,7 +194,7 @@ export default function SellerOrdersPage() {
 
       {/* Pagination */}
       {pagination.totalPages > 1 && (
-        <div className="flex items-center justify-between text-xs text-neutral-600">
+        <div className="flex items-center justify-between text-[15px] text-body">
           <span>
             Page {pagination.page} of {pagination.totalPages} ({pagination.totalCount} orders)
           </span>
@@ -231,7 +203,7 @@ export default function SellerOrdersPage() {
               type="button"
               disabled={page <= 1}
               onClick={() => setPage((p) => Math.max(1, p - 1))}
-              className="border border-neutral-300 bg-white px-3 py-1.5 disabled:opacity-40"
+              className="btn btn-sm"
             >
               Previous
             </button>
@@ -239,7 +211,7 @@ export default function SellerOrdersPage() {
               type="button"
               disabled={page >= pagination.totalPages}
               onClick={() => setPage((p) => p + 1)}
-              className="border border-neutral-300 bg-white px-3 py-1.5 disabled:opacity-40"
+              className="btn btn-sm"
             >
               Next
             </button>

@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Edit2, Plus, Search, Trash2 } from 'lucide-react';
+import { Search } from 'lucide-react';
 import {
   deleteProduct,
   fetchSellerCategories,
   fetchSellerProducts,
 } from '../../services/sellerService.js';
-import { formatPKR } from '../../utils/formatters.js';
+import { formatPKR, pluralize } from '../../utils/formatters.js';
+import Notice from '../../components/ui/Notice.jsx';
+import StatusBadge from '../../components/ui/StatusBadge.jsx';
 
 export default function SellerProductsPage() {
   const [products, setProducts] = useState([]);
@@ -63,39 +65,34 @@ export default function SellerProductsPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <p className="text-[11px] font-semibold tracking-[0.2em] text-neutral-500 uppercase">
-            Catalog Management
-          </p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-tight text-neutral-950">Products</h1>
+          <h1 className="display text-[2.75rem] sm:text-[3.25rem]">Products</h1>
         </div>
-        <Link
-          to="/seller/products/new"
-          className="inline-flex items-center gap-2 bg-neutral-950 px-5 py-2.5 text-xs font-semibold tracking-[0.14em] text-white uppercase hover:bg-neutral-800"
-        >
-          <Plus className="h-4 w-4" />
-          Add Product
+        <Link to="/seller/products/new" className="btn btn-primary">
+          Add a product
         </Link>
       </div>
 
       {/* Filters */}
-      <div className="grid gap-3 border border-neutral-200 bg-white p-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid gap-3 panel p-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="relative">
-          <Search className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-neutral-400" />
+          <Search className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-body" />
           <input
             type="text"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search name or SKU..."
-            className="w-full border border-neutral-300 py-2 pr-3 pl-9 text-xs text-neutral-950 focus:border-neutral-950 focus:outline-none"
+            aria-label="Search products"
+            placeholder="Name or SKU"
+            className="field pr-3 pl-9"
           />
         </div>
 
         <select
           value={category}
+          aria-label="Category"
           onChange={(e) => setCategory(e.target.value)}
-          className="border border-neutral-300 bg-white px-3 py-2 text-xs text-neutral-950 focus:border-neutral-950 focus:outline-none"
+          className="field"
         >
-          <option value="all">All Categories</option>
+          <option value="all">All categories</option>
           {categories.map((c) => (
             <option key={c._id} value={c._id}>
               {c.name}
@@ -105,10 +102,11 @@ export default function SellerProductsPage() {
 
         <select
           value={status}
+          aria-label="Status"
           onChange={(e) => setStatus(e.target.value)}
-          className="border border-neutral-300 bg-white px-3 py-2 text-xs text-neutral-950 focus:border-neutral-950 focus:outline-none"
+          className="field"
         >
-          <option value="all">All Statuses</option>
+          <option value="all">Any status</option>
           <option value="active">Active</option>
           <option value="draft">Draft</option>
           <option value="archived">Archived</option>
@@ -116,102 +114,77 @@ export default function SellerProductsPage() {
 
         <select
           value={sort}
+          aria-label="Sort"
           onChange={(e) => setSort(e.target.value)}
-          className="border border-neutral-300 bg-white px-3 py-2 text-xs text-neutral-950 focus:border-neutral-950 focus:outline-none"
+          className="field"
         >
-          <option value="newest">Sort: Newest</option>
-          <option value="price-asc">Price: Low to High</option>
-          <option value="price-desc">Price: High to Low</option>
+          <option value="newest">Newest first</option>
+          <option value="price-asc">Price: low to high</option>
+          <option value="price-desc">Price: high to low</option>
         </select>
       </div>
 
-      {error && (
-        <div className="border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">
-          {error}
-        </div>
-      )}
+      {error && <Notice>{error}</Notice>}
 
       {/* Table */}
-      <div className="overflow-x-auto border border-neutral-200 bg-white">
+      <div className="overflow-x-auto panel">
         {loading ? (
-          <div className="p-12 text-center text-xs tracking-[0.16em] text-neutral-500 uppercase">
-            Loading products...
-          </div>
+          <div className="p-12 text-center text-[15px] text-body">Loading products…</div>
         ) : products.length === 0 ? (
           <div className="p-12 text-center">
-            <p className="text-sm font-medium text-neutral-950">No products found</p>
-            <p className="mt-1 text-xs text-neutral-500">
-              Create your first footwear product or adjust your filters.
-            </p>
+            <p className="text-base font-medium text-ink">No products match</p>
+            <p className="mt-1 text-[15px] text-body">Try other filters, or add a product.</p>
           </div>
         ) : (
-          <table className="w-full min-w-[760px] text-left text-xs">
-            <thead className="border-b border-neutral-200 bg-neutral-50 text-[11px] font-semibold tracking-[0.12em] text-neutral-500 uppercase">
+          <table className="data-table min-w-[40rem]">
+            <thead>
               <tr>
-                <th className="px-5 py-3.5">Product</th>
-                <th className="px-5 py-3.5">SKU</th>
-                <th className="px-5 py-3.5">Category</th>
-                <th className="px-5 py-3.5">Price</th>
-                <th className="px-5 py-3.5">Stock</th>
-                <th className="px-5 py-3.5">Status</th>
-                <th className="px-5 py-3.5 text-right">Actions</th>
+                <th>Product</th>
+                <th className="hidden sm:table-cell">SKU</th>
+                <th>Category</th>
+                <th>Price</th>
+                <th>Stock</th>
+                <th>Status</th>
+                <th>
+                  <span className="sr-only">Actions</span>
+                </th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-neutral-100">
+            <tbody>
               {products.map((product) => {
                 const totalStock = (product.sizes || []).reduce((sum, s) => sum + s.stock, 0);
                 return (
-                  <tr key={product._id} className="hover:bg-neutral-50/70">
-                    <td className="px-5 py-4">
+                  <tr key={product._id}>
+                    <td>
                       <div className="flex items-center gap-3">
                         <img
                           src={product.images?.[0]}
                           alt={product.name}
-                          className="h-11 w-11 bg-neutral-100 object-cover"
+                          className="h-11 w-11 bg-photo object-cover"
                         />
-                        <div>
-                          <p className="font-medium text-neutral-950">{product.name}</p>
-                          <p className="text-[11px] text-neutral-500">Men&rsquo;s Footwear</p>
-                        </div>
+                        <p className="font-semibold">{product.name}</p>
                       </div>
                     </td>
-                    <td className="px-5 py-4 font-mono text-neutral-700">{product.sku}</td>
-                    <td className="px-5 py-4 text-neutral-700">
-                      {product.category?.name || 'Uncategorized'}
+                    <td className="hidden whitespace-nowrap text-body sm:table-cell">
+                      {product.sku}
                     </td>
-                    <td className="px-5 py-4 font-medium text-neutral-950">
-                      {formatPKR(product.price)}
+                    <td className="text-body">{product.category?.name || 'Uncategorized'}</td>
+                    <td className="font-semibold whitespace-nowrap">{formatPKR(product.price)}</td>
+                    <td className="whitespace-nowrap text-body">{pluralize(totalStock, 'pair')}</td>
+                    <td>
+                      <StatusBadge status={product.status} />
                     </td>
-                    <td className="px-5 py-4 text-neutral-700">{totalStock} pairs</td>
-                    <td className="px-5 py-4">
-                      <span
-                        className={`inline-block px-2.5 py-0.5 text-[10px] font-semibold uppercase ${
-                          product.status === 'active'
-                            ? 'bg-emerald-50 text-emerald-700'
-                            : product.status === 'draft'
-                              ? 'bg-neutral-100 text-neutral-600'
-                              : 'bg-red-50 text-red-700'
-                        }`}
-                      >
-                        {product.status}
-                      </span>
-                    </td>
-                    <td className="px-5 py-4 text-right">
+                    <td className="text-right">
                       <div className="inline-flex items-center gap-2">
-                        <Link
-                          to={`/seller/products/${product._id}/edit`}
-                          className="inline-flex items-center gap-1 border border-neutral-300 px-2.5 py-1.5 text-[11px] font-medium text-neutral-900 hover:border-neutral-950"
-                        >
-                          <Edit2 className="h-3 w-3" />
+                        <Link to={`/seller/products/${product._id}/edit`} className="btn btn-sm">
                           Edit
                         </Link>
                         <button
                           type="button"
                           disabled={deletingId === product._id}
                           onClick={() => handleDelete(product)}
-                          className="inline-flex items-center gap-1 border border-red-200 px-2.5 py-1.5 text-[11px] font-medium text-red-700 hover:bg-red-50 disabled:opacity-50"
+                          className="btn btn-danger btn-sm"
                         >
-                          <Trash2 className="h-3 w-3" />
                           Delete
                         </button>
                       </div>
