@@ -13,7 +13,7 @@ A full-stack MERN e-commerce SaaS-style platform for a premium single-brand foot
 ## 2. Main Features
 
 - **Customer Storefront:** Editorial homepage, filterable catalog (`/shop`), gender & drop collections (`/men`, `/women`, `/new-arrivals`), product detail view with UK size availability, Quick View modal, live search overlay, persistent wishlist, persistent shopping bag, Cash on Delivery (COD) checkout, and real-time order tracking with eligible order cancellation.
-- **Seller Dashboard:** Dedicated `/seller` console with live database metrics, full product CRUD with size-wise inventory, category taxonomy management, stock control with low-stock alerts, order fulfillment workflow (`Pending → Confirmed → Processing → Shipped → Delivered / Cancelled`) with once-only stock restoration, and customer directory.
+- **Seller Dashboard:** Dedicated `/seller` console with live database metrics, full product CRUD with size-wise inventory, category taxonomy management, stock control with low-stock alerts, order fulfillment workflow (`Pending → Confirmed → Processing → Shipped → Delivered / Returned`, or `Cancelled` before shipping) with once-only stock restoration, and customer directory.
 
 ---
 
@@ -161,9 +161,9 @@ VITE_API_BASE_URL=http://localhost:5000/api
 Public seller registration is intentionally disabled. The server sets up the seller account from `SELLER_EMAIL` and `SELLER_PASSWORD` each time it starts:
 
 - If no account has that email, it creates the seller.
-- If you change `SELLER_PASSWORD`, the new password works after the next restart. Restarting without changing it leaves the account alone.
+- If you change `SELLER_PASSWORD`, the new password works after the next restart, and every device signed in with the old one is signed out. Restarting without changing it leaves the account alone.
 - If a customer account already uses that email, nothing changes. Use a different email.
-- Changing `SELLER_EMAIL` adds a new seller and does not remove the old one.
+- If you change `SELLER_EMAIL`, the new email becomes the seller and the old one turns into an ordinary customer account. Changing it back gives the old one seller access again.
 
 Enter the values without quotes. The password needs at least 6 characters, and spaces at either end are ignored. The server log has a `[Seller]` line that says what happened, without the email or password.
 
@@ -200,6 +200,7 @@ npm run dev
 | **Seller Catalog** | `POST /api/products`, `PUT /api/products/:id`, `DELETE /api/products/:id`, `GET /api/seller/products`, `PATCH /api/seller/inventory/:id`, `/api/seller/categories` | Seller |
 | **Seller Ops** | `GET /api/seller/dashboard`, `GET /api/seller/orders`, `GET /api/seller/orders/:id`, `PATCH /api/seller/orders/:id/status`, `GET /api/seller/customers`, `GET /api/seller/analytics?range=7d\|30d\|12w\|12m`, `GET /api/seller/settings`, `PUT /api/seller/settings` | Seller |
 | **Store** | `GET /api/settings`, `POST /api/newsletter` | Public |
+| **Sharing** | `GET /api/share/product/:id` (link preview), `GET /api/share/sitemap.xml` | Public |
 | **Cart & Wishlist** | `/api/cart/*`, `/api/wishlist/*` | Customer |
 | **Orders** | `POST /api/orders`, `GET /api/orders`, `GET /api/orders/:id`, `POST /api/orders/:id/cancel` | Customer |
 
@@ -232,9 +233,11 @@ With `server/.env` configured and both servers running:
 
 - Set `NODE_ENV=production` on the backend host so `errorMiddleware.js` hides stack traces and internal 500 error details, and sign-in cookies are only sent over HTTPS.
 - Sign-in cookies use `SameSite=Lax`, so the shop and API must share one address through the `/api` forwarding below. Calling the Render address directly from the shop will not keep anyone signed in.
+- Set `JWT_SECRET`. The server does not start without it.
 - Set `CLIENT_URL` to your deployed frontend origin.
   `CLIENT_URL` must match the browser's address exactly: include `https://` and no path.
-- On Vercel, set the project's Root Directory to `client/`. `client/vercel.json` serves `index.html` for page addresses such as `/shop`, so refreshing or opening them directly works.
+- On Vercel, set the project's Root Directory to `client/`. `client/vercel.json` lists every page address, such as `/shop`, and serves `index.html` for it. Any other address gets the "Page not found" page. When you add a page to `AppRoutes.jsx`, add its address there too, or refreshing that page will not work.
+- Product links opened by WhatsApp, Facebook and similar apps go to `/api/share/product/:id`, which gives them the photo, name and price for the link preview.
 - The live shop is `https://stridepk.vercel.app` and its API runs on Render at `https://stride-api-ys8m.onrender.com/api`. Change settings on that existing Render service; don't create a second one.
 - `client/vercel.json` forwards `/api` on the shop's address to that Render API, so sign-in cookies belong to the shop's own address and Safari keeps them. For this to take effect, set `VITE_API_BASE_URL=/api` in Vercel and redeploy. If the Render address changes, update `client/vercel.json` too.
 - Build the frontend with `npm run build` in `client/` (`dist/`).

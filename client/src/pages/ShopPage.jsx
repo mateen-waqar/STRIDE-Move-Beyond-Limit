@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { SlidersHorizontal, X } from 'lucide-react';
 import { PRICE_RANGES } from '../data/products.js';
 import { fetchPublicCategories } from '../services/productService.js';
+import { usePageTitle } from '../hooks/usePageTitle.js';
 import { useProducts } from '../hooks/useProducts.js';
 import { pluralize } from '../utils/formatters.js';
 import FilterSidebar from '../components/FilterSidebar.jsx';
@@ -68,6 +69,7 @@ export default function ShopPage() {
     setSearchParams(sort === 'featured' ? {} : { sort }, { replace: true });
 
   const title = `${filters.category || 'All shoes'}${filters.size ? ` in ${filters.size}` : ''}`;
+  usePageTitle(title);
   const sidebar = <FilterSidebar categories={categories} filters={filters} onChange={setParam} />;
 
   return (

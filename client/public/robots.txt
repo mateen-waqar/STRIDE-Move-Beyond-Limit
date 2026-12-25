@@ -1,0 +1,9 @@
+User-agent: *
+Disallow: /api/
+Disallow: /seller
+Disallow: /cart
+Disallow: /checkout
+Disallow: /account
+Disallow: /orders
+
+Sitemap: https://stridepk.vercel.app/sitemap.xml

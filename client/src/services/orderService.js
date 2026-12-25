@@ -1,7 +1,11 @@
 import api from './api.js';
 
-export async function createOrderApi(shippingAddress, expectedTotal) {
-  const response = await api.post('/orders', { shippingAddress, expectedTotal });
+export async function createOrderApi(shippingAddress, expectedTotal, checkoutId) {
+  const response = await api.post('/orders', {
+    shippingAddress,
+    expectedTotal,
+    checkoutId,
+  });
   return response.data;
 }
 

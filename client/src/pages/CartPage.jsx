@@ -4,12 +4,24 @@ import { formatPKR, formatShipping, handleImageFallback } from '../utils/formatt
 import { productImage } from '../utils/images.js';
 import { useAuth } from '../hooks/useAuth.js';
 import { useStorefront } from '../hooks/useStorefront.js';
+import { pairsInBag } from '../utils/stock.js';
 import { QuantityStepper } from '../components/PurchaseOptions.jsx';
 import EmptyState from '../components/ui/EmptyState.jsx';
+import LoadFailed from '../components/ui/LoadFailed.jsx';
 import Notice from '../components/ui/Notice.jsx';
 import PageHeader from '../components/ui/PageHeader.jsx';
 
-function CartItem({ item, onQuantity, onRemove }) {
+/** Why this pair cannot be ordered as it is in the bag, or an empty string. */
+function findProblem(item, cart) {
+  const stock = item.availableStock ?? Infinity;
+  if (stock <= 0) return `Sold out in ${item.size}. Remove it to check out.`;
+  if (pairsInBag(cart, item.productId, item.size) > stock) {
+    return `Only ${stock} left in ${item.size}. Lower the quantity to check out.`;
+  }
+  return '';
+}
+
+function CartItem({ item, max, problem, onQuantity, onRemove }) {
   const productPath = `/product/${item.productId}`;
   return (
     <li className="flex gap-4 border-b border-line py-6 first:pt-0 sm:gap-6">
@@ -35,13 +47,16 @@ function CartItem({ item, onQuantity, onRemove }) {
             {formatPKR(item.price * item.quantity)}
           </p>
         </div>
+        {problem && <p className="mt-2 font-semibold text-oxblood">{problem}</p>}
         <div className="mt-auto flex items-center justify-between gap-4 pt-4">
-          <QuantityStepper
-            value={item.quantity}
-            max={item.availableStock}
-            onChange={onQuantity}
-            label={`quantity of ${item.name}`}
-          />
+          {item.availableStock !== 0 && (
+            <QuantityStepper
+              value={item.quantity}
+              max={max}
+              onChange={onQuantity}
+              label={`quantity of ${item.name}`}
+            />
+          )}
           <button
             type="button"
             onClick={onRemove}
@@ -57,9 +72,11 @@ function CartItem({ item, onQuantity, onRemove }) {
 }
 
 export default function CartPage() {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, isSeller, unreachable } = useAuth();
   const {
     cart,
+    isCartReady,
+    refreshCart,
     cartSubtotal,
     shippingFee,
     cartTotal,
@@ -76,6 +93,22 @@ export default function CartPage() {
   useEffect(() => {
     refreshStoreSettings();
   }, [refreshStoreSettings]);
+
+  // Prices and stock may have changed since the bag was last open
+  useEffect(() => {
+    if (isCartReady) refreshCart();
+  }, [isCartReady, refreshCart]);
+
+  if (!isCartReady) {
+    return (
+      <div className="shell py-12">
+        {cartError ? <Notice>{cartError}</Notice> : <p role="status">Loading your bag…</p>}
+      </div>
+    );
+  }
+  if (cart.length === 0 && unreachable) return <LoadFailed />;
+
+  const hasProblem = cart.some((item) => findProblem(item, cart));
 
   const handleCheckout = () => {
     if (!isAuthenticated) {
@@ -115,6 +148,12 @@ export default function CartPage() {
                 <CartItem
                   key={itemId}
                   item={item}
+                  max={
+                    (item.availableStock ?? Infinity) -
+                    pairsInBag(cart, item.productId, item.size) +
+                    item.quantity
+                  }
+                  problem={findProblem(item, cart)}
                   onQuantity={(quantity) => updateCartQuantity(itemId, quantity)}
                   onRemove={() => removeFromCart(itemId)}
                 />
@@ -147,11 +186,16 @@ export default function CartPage() {
               <button
                 type="button"
                 onClick={handleCheckout}
+                disabled={hasProblem || isSeller}
                 className="btn btn-primary mt-5 min-h-15 w-full text-lg"
               >
                 {isAuthenticated ? 'Check out' : 'Sign in to check out'}
               </button>
-              <p className="mt-4 text-center text-body">You pay cash when your shoes arrive.</p>
+              <p className="mt-4 text-center text-body">
+                {isSeller
+                  ? 'You are signed in as the seller. Sign out and use a customer account to order.'
+                  : 'You pay cash when your shoes arrive.'}
+              </p>
             </div>
           </section>
         </div>

@@ -9,6 +9,7 @@ import { useStorefront } from '../hooks/useStorefront.js';
 import ConditionScore from '../components/ConditionScore.jsx';
 import ProductGrid from '../components/ProductGrid.jsx';
 import PurchaseOptions from '../components/PurchaseOptions.jsx';
+import { usePageTitle } from '../hooks/usePageTitle.js';
 import EmptyState from '../components/ui/EmptyState.jsx';
 import LoadFailed from '../components/ui/LoadFailed.jsx';
 
@@ -108,6 +109,8 @@ export default function ProductDetailPage() {
       active = false;
     };
   }, [id]);
+
+  usePageTitle((result.id === id && result.product?.name) || 'Shoes');
 
   if (result.id !== id) {
     return (
