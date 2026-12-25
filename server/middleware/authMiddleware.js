@@ -1,5 +1,5 @@
-import mongoose from 'mongoose';
 import User from '../models/User.js';
+import { ensureDatabaseConnected } from '../utils/dbCheck.js';
 import { AUTH_COOKIE_NAME, verifyToken } from '../utils/jwt.js';
 
 export async function protect(req, res, next) {
@@ -13,17 +13,13 @@ export async function protect(req, res, next) {
       });
     }
 
-    if (mongoose.connection.readyState !== 1) {
-      return res.status(503).json({
-        success: false,
-        message: 'Database is not connected. Configure MONGODB_URI in server/.env.',
-      });
-    }
+    if (!ensureDatabaseConnected(res)) return;
 
     const decoded = verifyToken(token);
     const user = await User.findById(decoded.id);
 
-    if (!user) {
+    // The version goes up when the password changes, which ends every earlier sign-in
+    if (!user || (decoded.version ?? 0) !== user.sessionVersion) {
       return res.status(401).json({
         success: false,
         message: 'Session is invalid or user no longer exists.',
@@ -39,6 +35,8 @@ export async function protect(req, res, next) {
         message: 'Session expired. Please log in again.',
       });
     }
+    // A database fault is not a bad sign-in, so it must not sign anyone out
+    if (error.name !== 'JsonWebTokenError' && error.name !== 'NotBeforeError') return next(error);
     return res.status(401).json({
       success: false,
       message: 'Invalid authentication token.',

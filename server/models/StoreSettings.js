@@ -36,6 +36,11 @@ const storeSettingsSchema = new mongoose.Schema(
       trim: true,
       default: '',
     },
+    // Set once utils/applyThriftCatalog.js has run, so it never runs again
+    thriftCatalogApplied: {
+      type: Boolean,
+      default: false,
+    },
   },
   { timestamps: true }
 );

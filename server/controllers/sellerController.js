@@ -2,7 +2,7 @@ import Category from '../models/Category.js';
 import Order from '../models/Order.js';
 import Product from '../models/Product.js';
 import User from '../models/User.js';
-import { ensureDatabaseConnected, isValidObjectId } from '../utils/dbCheck.js';
+import { cleanText, ensureDatabaseConnected, isValidObjectId } from '../utils/dbCheck.js';
 import { escapeRegex } from '../utils/regex.js';
 import { startOfStoreDay } from '../utils/analyticsRange.js';
 import { getStoreSettings } from '../utils/storeSettings.js';
@@ -10,6 +10,7 @@ import {
   ALLOWED_STATUS_TRANSITIONS,
   cancelOrderAndRestoreStock,
   canTransitionStatus,
+  UNPAID_STATUSES,
 } from '../utils/orderWorkflow.js';
 
 export async function getSellerDashboard(req, res, next) {
@@ -35,15 +36,18 @@ export async function getSellerDashboard(req, res, next) {
       recentOrders,
     ] = await Promise.all([
       Product.countDocuments(),
-      Product.countDocuments({ status: 'active' }),
+      // A product whose category is switched off is not on sale
+      Category.find({ status: 'active' })
+        .distinct('_id')
+        .then((ids) => Product.countDocuments({ status: 'active', category: { $in: ids } })),
       Product.countDocuments({ status: 'draft' }),
       Category.countDocuments(),
       Product.find().populate('category', 'name slug').sort({ createdAt: -1 }).limit(5),
       Product.find({}, 'name sku status sizes price category').populate('category', 'name'),
       Order.aggregate([{ $group: { _id: '$orderStatus', count: { $sum: 1 } } }]),
-      // Revenue excludes cancelled orders
+      // Revenue excludes cancelled and returned orders
       Order.aggregate([
-        { $match: { orderStatus: { $ne: 'cancelled' } } },
+        { $match: { orderStatus: { $nin: UNPAID_STATUSES } } },
         { $group: { _id: null, totalRevenue: { $sum: '$total' } } },
       ]),
       Order.find()
@@ -59,13 +63,15 @@ export async function getSellerDashboard(req, res, next) {
     const shippedOrders = statusCountMap.get('shipped') || 0;
     const deliveredOrders = statusCountMap.get('delivered') || 0;
     const cancelledOrders = statusCountMap.get('cancelled') || 0;
+    const returnedOrders = statusCountMap.get('returned') || 0;
     const totalOrders =
       pendingOrders +
       confirmedOrders +
       processingOrders +
       shippedOrders +
       deliveredOrders +
-      cancelledOrders;
+      cancelledOrders +
+      returnedOrders;
 
     const totalRevenue = revenueAgg[0]?.totalRevenue || 0;
 
@@ -99,6 +105,7 @@ export async function getSellerDashboard(req, res, next) {
         shippedOrders,
         deliveredOrders,
         cancelledOrders,
+        returnedOrders,
         totalRevenue,
         lowStockCount: lowStockProducts.length,
         lowStockThreshold,
@@ -123,16 +130,10 @@ export async function getSellerOrders(req, res, next) {
       filter.orderStatus = status;
     }
 
-    if (startDate || endDate) {
-      filter.createdAt = {};
-      if (startDate) {
-        const start = startOfStoreDay(startDate);
-        if (start) filter.createdAt.$gte = start;
-      }
-      if (endDate) {
-        const end = startOfStoreDay(endDate, 1);
-        if (end) filter.createdAt.$lt = end;
-      }
+    const start = startDate && startOfStoreDay(startDate);
+    const end = endDate && startOfStoreDay(endDate, 1);
+    if (start || end) {
+      filter.createdAt = { ...(start && { $gte: start }), ...(end && { $lt: end }) };
     }
 
     if (search?.trim()) {
@@ -200,13 +201,14 @@ export async function getSellerOrderById(req, res, next) {
 export async function updateSellerOrderStatus(req, res, next) {
   try {
     const { id } = req.params;
-    const { status: nextStatus, reason } = req.body;
+    const { status: nextStatus } = req.body;
+    const reason = cleanText(req.body.reason).slice(0, 300);
 
     if (!isValidObjectId(id)) {
       return res.status(400).json({ success: false, message: 'Invalid order ID.' });
     }
 
-    const validStatuses = ['pending', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled'];
+    const validStatuses = ['pending', 'confirmed', 'processing', 'shipped', 'delivered', 'cancelled', 'returned'];
     if (!validStatuses.includes(nextStatus)) {
       return res.status(400).json({ success: false, message: 'Invalid order status.' });
     }
@@ -232,18 +234,19 @@ export async function updateSellerOrderStatus(req, res, next) {
       });
     }
 
-    if (nextStatus === 'cancelled') {
+    if (UNPAID_STATUSES.includes(nextStatus)) {
       const cancelled = await cancelOrderAndRestoreStock({
         orderId: order._id,
+        status: nextStatus,
         cancelledBy: 'seller',
-        reason: reason || 'Cancelled by seller',
+        reason,
         allowedCurrentStatuses: [order.orderStatus],
       });
 
       if (!cancelled) {
         return res.status(409).json({
           success: false,
-          message: 'Order was already cancelled or cannot be cancelled.',
+          message: 'Order was changed by someone else. Refresh and try again.',
         });
       }
 
@@ -254,7 +257,9 @@ export async function updateSellerOrderStatus(req, res, next) {
 
       return res.status(200).json({
         success: true,
-        message: 'Order cancelled and stock restored.',
+        message: `Order ${nextStatus}${
+          cancelled.cancellation.notRestocked?.length > 0 ? '.' : ' and stock restored.'
+        }`,
         order: populated,
         allowedTransitions: [],
       });
@@ -274,7 +279,7 @@ export async function updateSellerOrderStatus(req, res, next) {
           statusHistory: {
             status: nextStatus,
             changedAt: new Date(),
-            note: String(reason || '').trim() || `Status updated to ${nextStatus}`,
+            note: reason || `Status updated to ${nextStatus}`,
           },
         },
       },
@@ -334,7 +339,7 @@ export async function getSellerCustomers(req, res, next) {
           totalOrders: { $sum: 1 },
           totalSpending: {
             $sum: {
-              $cond: [{ $ne: ['$orderStatus', 'cancelled'] }, '$total', 0],
+              $cond: [{ $in: ['$orderStatus', UNPAID_STATUSES] }, 0, '$total'],
             },
           },
           lastOrderDate: { $max: '$createdAt' },

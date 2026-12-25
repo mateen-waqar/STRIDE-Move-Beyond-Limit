@@ -48,6 +48,30 @@ it('keeps a password changed elsewhere until SELLER_PASSWORD changes', async () 
   assert.equal((await signIn('second-pass')).status, 200);
 });
 
+it('ends earlier sign-ins when the password changes', async () => {
+  await syncSeller(env('first-pass'));
+  const client = createClient(store.baseUrl);
+  await client.post('/auth/login', { email: EMAIL, password: 'first-pass' });
+  await syncSeller(env('first-pass'));
+  assert.equal((await client.get('/seller/dashboard')).status, 200);
+  await syncSeller(env('second-pass'));
+  assert.equal((await client.get('/seller/dashboard')).status, 401);
+});
+
+it('removes seller access from the previous email, and gives it back on return', async () => {
+  await syncSeller(env('seller-pass'));
+  const client = createClient(store.baseUrl);
+  await client.post('/auth/login', { email: EMAIL, password: 'seller-pass' });
+
+  assert.equal(await syncSeller(env('seller-pass', 'new@example.com')), 'created');
+  assert.equal((await client.get('/seller/dashboard')).status, 401);
+  assert.equal((await signIn('seller-pass')).body.user.role, 'customer');
+
+  assert.equal(await syncSeller(env('seller-pass')), 'password_updated');
+  assert.equal((await signIn('seller-pass')).body.user.role, 'seller');
+  assert.equal(await User.countDocuments({ role: 'seller' }), 1);
+});
+
 it('never changes a customer account', async () => {
   await User.create({ name: 'Customer', email: EMAIL, password: 'customer-pass' });
 

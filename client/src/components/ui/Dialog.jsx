@@ -3,19 +3,24 @@ import { X } from 'lucide-react';
 
 /**
  * Modal built on the native <dialog>, which keeps keyboard focus inside it, closes on Escape
- * and hands focus back when it closes. Render it only while it should be open.
+ * and hands focus back when it closes. Render it only while it should be open. An element with
+ * `data-autofocus` gets focus first, otherwise the close button does.
  */
 export default function Dialog({ label, onClose, className = '', children }) {
   const ref = useRef(null);
 
   useEffect(() => {
     const dialog = ref.current;
+    const openedFrom = document.activeElement;
     dialog.showModal();
+    dialog.querySelector('[data-autofocus]')?.focus();
     const { overflow } = document.body.style;
     document.body.style.overflow = 'hidden';
     return () => {
       document.body.style.overflow = overflow;
       dialog.close();
+      // React has already removed the dialog, so the browser cannot hand focus back itself
+      openedFrom?.focus?.({ preventScroll: true });
     };
   }, []);
 

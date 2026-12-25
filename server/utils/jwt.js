@@ -6,7 +6,7 @@ const DEVICE_COOKIE_NAME = 'stride_device';
 const DEVICE_AUDIENCE = 'stride-known-device';
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-function getJwtSecret() {
+export function getJwtSecret() {
   const secret = process.env.JWT_SECRET?.trim();
   if (!secret) {
     throw new Error('JWT_SECRET is not configured in environment variables.');
@@ -16,7 +16,7 @@ function getJwtSecret() {
 
 export function generateToken(user) {
   return jwt.sign(
-    { id: user._id.toString(), role: user.role },
+    { id: user._id.toString(), role: user.role, version: user.sessionVersion },
     getJwtSecret(),
     { expiresIn: process.env.JWT_EXPIRES_IN || '7d' }
   );

@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom';
 import { Menu, X } from 'lucide-react';
 import { useAuth } from '../hooks/useAuth.js';
 import Logo from '../components/Logo.jsx';
+import Notice from '../components/ui/Notice.jsx';
 
 const LINKS = [
   { label: 'Overview', to: '/seller', end: true },
@@ -19,11 +20,19 @@ export default function SellerLayout() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [error, setError] = useState('');
   const MenuIcon = menuOpen ? X : Menu;
 
   const handleLogout = async () => {
-    await logout();
-    navigate('/seller/login', { replace: true });
+    setError('');
+    try {
+      await logout();
+      navigate('/seller/login', { replace: true });
+    } catch {
+      setError('We could not sign you out. Check your connection and try again.');
+      setMenuOpen(false);
+      window.scrollTo(0, 0);
+    }
   };
 
   return (
@@ -82,6 +91,7 @@ export default function SellerLayout() {
       </aside>
 
       <main className="min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-[clamp(1.5rem,3vw,2.75rem)] lg:py-10">
+        {error && <Notice className="mb-6">{error}</Notice>}
         <Outlet />
       </main>
     </div>

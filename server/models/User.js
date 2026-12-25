@@ -29,6 +29,11 @@ const userSchema = new mongoose.Schema(
       type: String,
       select: false,
     },
+    // Raised to end every existing sign-in to this account
+    sessionVersion: {
+      type: Number,
+      default: 0,
+    },
     role: {
       type: String,
       enum: ['customer', 'seller'],
@@ -46,6 +51,7 @@ const userSchema = new mongoose.Schema(
       transform(_doc, ret) {
         delete ret.password;
         delete ret.envPasswordHash;
+        delete ret.sessionVersion;
         delete ret.__v;
         return ret;
       },
@@ -58,10 +64,6 @@ userSchema.pre('save', async function hashPassword() {
   const salt = await bcrypt.genSalt(10);
   this.password = await bcrypt.hash(this.password, salt);
 });
-
-userSchema.methods.comparePassword = async function comparePassword(candidatePassword) {
-  return bcrypt.compare(candidatePassword, this.password);
-};
 
 const User = mongoose.model('User', userSchema);
 

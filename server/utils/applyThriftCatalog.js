@@ -28,16 +28,18 @@ const THRIFT_CATALOG = [
 
 /**
  * Moves the original catalog to thrift prices and photos when the server starts.
- * A product is only changed while it still has its original price, so this runs once
- * and never overwrites later edits made in the seller dashboard.
+ * It runs once and only changes products that still have their original price, so it never
+ * overwrites later edits made in the seller dashboard.
  */
 export async function applyThriftCatalog() {
+  const settings = await getStoreSettings();
+  if (settings.thriftCatalogApplied || !(await Product.exists({}))) return 0;
+
   const pending = THRIFT_CATALOG.map(({ sku, oldPrice }) => ({ sku, price: oldPrice }));
-  if (!(await Product.exists({ $or: pending }))) return 0;
+  const hasPending = await Product.exists({ $or: pending });
 
   // Settings go first: if a later step fails, the next start tries again.
-  const settings = await getStoreSettings();
-  if (settings.freeShippingThreshold === OLD_FREE_SHIPPING) {
+  if (hasPending && settings.freeShippingThreshold === OLD_FREE_SHIPPING) {
     await StoreSettings.updateOne(
       { key: 'store' },
       { $set: { freeShippingThreshold: NEW_FREE_SHIPPING } },
@@ -53,5 +55,10 @@ export async function applyThriftCatalog() {
     );
     updated += result.modifiedCount;
   }
+  await StoreSettings.updateOne(
+    { key: 'store' },
+    { $set: { thriftCatalogApplied: true } },
+    { upsert: true }
+  );
   return updated;
 }

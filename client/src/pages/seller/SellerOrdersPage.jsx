@@ -7,18 +7,32 @@ import Notice from '../../components/ui/Notice.jsx';
 import StatusBadge from '../../components/ui/StatusBadge.jsx';
 
 export default function SellerOrdersPage() {
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [orders, setOrders] = useState([]);
   const [pagination, setPagination] = useState({ page: 1, totalPages: 1, totalCount: 0 });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
-  const [search, setSearch] = useState('');
-  const [status, setStatus] = useState(searchParams.get('status') || 'all');
-  const [startDate, setStartDate] = useState('');
-  const [endDate, setEndDate] = useState('');
-  const [sort, setSort] = useState('newest');
-  const [page, setPage] = useState(1);
+  // Filters live in the address, so they are still there after opening an order and going back
+  const search = searchParams.get('search') || '';
+  const status = searchParams.get('status') || 'all';
+  const startDate = searchParams.get('from') || '';
+  const endDate = searchParams.get('to') || '';
+  const sort = searchParams.get('sort') || 'newest';
+  const page = Math.max(1, Number(searchParams.get('page')) || 1);
+
+  const setFilter = (name, value) =>
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.delete('page');
+        if (value) next.set(name, value);
+        else next.delete(name);
+        return next;
+      },
+      { replace: true }
+    );
+  const setPage = (next) => setFilter('page', next > 1 ? String(next) : '');
 
   // A slow answer to an earlier search must not replace the results of the latest one
   const latestRequest = useRef(0);
@@ -68,10 +82,7 @@ export default function SellerOrdersPage() {
           <input
             type="text"
             value={search}
-            onChange={(e) => {
-              setPage(1);
-              setSearch(e.target.value);
-            }}
+            onChange={(e) => setFilter('search', e.target.value)}
             aria-label="Search orders"
             placeholder="Order number or customer"
             className="field pr-3 pl-9"
@@ -81,10 +92,7 @@ export default function SellerOrdersPage() {
         <select
           value={status}
           aria-label="Stage"
-          onChange={(e) => {
-            setPage(1);
-            setStatus(e.target.value);
-          }}
+          onChange={(e) => setFilter('status', e.target.value === 'all' ? '' : e.target.value)}
           className="field"
         >
           <option value="all">All stages</option>
@@ -94,15 +102,13 @@ export default function SellerOrdersPage() {
           <option value="shipped">Shipped</option>
           <option value="delivered">Delivered</option>
           <option value="cancelled">Cancelled</option>
+          <option value="returned">Returned</option>
         </select>
 
         <input
           type="date"
           value={startDate}
-          onChange={(e) => {
-            setPage(1);
-            setStartDate(e.target.value);
-          }}
+          onChange={(e) => setFilter('from', e.target.value)}
           aria-label="From date"
           className="field"
         />
@@ -110,10 +116,7 @@ export default function SellerOrdersPage() {
         <input
           type="date"
           value={endDate}
-          onChange={(e) => {
-            setPage(1);
-            setEndDate(e.target.value);
-          }}
+          onChange={(e) => setFilter('to', e.target.value)}
           aria-label="To date"
           className="field"
         />
@@ -121,10 +124,7 @@ export default function SellerOrdersPage() {
         <select
           value={sort}
           aria-label="Sort"
-          onChange={(e) => {
-            setPage(1);
-            setSort(e.target.value);
-          }}
+          onChange={(e) => setFilter('sort', e.target.value === 'newest' ? '' : e.target.value)}
           className="field"
         >
           <option value="newest">Newest first</option>
@@ -208,7 +208,7 @@ export default function SellerOrdersPage() {
             <button
               type="button"
               disabled={page <= 1}
-              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              onClick={() => setPage(page - 1)}
               className="btn btn-sm"
             >
               Previous
@@ -216,7 +216,7 @@ export default function SellerOrdersPage() {
             <button
               type="button"
               disabled={page >= pagination.totalPages}
-              onClick={() => setPage((p) => p + 1)}
+              onClick={() => setPage(page + 1)}
               className="btn btn-sm"
             >
               Next

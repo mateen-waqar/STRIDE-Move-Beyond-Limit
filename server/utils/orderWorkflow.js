@@ -6,10 +6,15 @@ export const ALLOWED_STATUS_TRANSITIONS = {
   pending: ['confirmed', 'cancelled'],
   confirmed: ['processing', 'cancelled'],
   processing: ['shipped', 'cancelled'],
-  shipped: ['delivered'],
+  // Returned: the customer refused the parcel or could not be reached, and it came back
+  shipped: ['delivered', 'returned'],
   delivered: [],
   cancelled: [],
+  returned: [],
 };
+
+/** Orders that brought in no money. Left out of revenue and customer spending. */
+export const UNPAID_STATUSES = ['cancelled', 'returned'];
 
 export const CUSTOMER_CANCELLABLE_STATUSES = ['pending', 'confirmed'];
 
@@ -30,23 +35,25 @@ export function isTransactionUnsupportedError(error) {
 }
 
 /**
- * Cancels an order and restores size-wise product stock exactly once.
+ * Closes an order as cancelled or returned, and restores size-wise product stock exactly once.
+ * Pairs whose size or product no longer exists are listed in `cancellation.notRestocked`.
  * Uses MongoDB ACID transaction when supported, with an atomic conditional
  * guard (`stockRestored: false`) fallback on standalone instances.
  */
 export async function cancelOrderAndRestoreStock({
   orderId,
+  status = 'cancelled',
   cancelledBy,
   reason = '',
   allowedCurrentStatuses,
 }) {
   const now = new Date();
-  const cleanReason = String(reason || '').trim() || `Cancelled by ${cancelledBy}`;
+  const cleanReason = String(reason || '').trim() || (status === 'returned' ? 'Refused or returned' : `Cancelled by ${cancelledBy}`);
 
   const statusFilter =
     Array.isArray(allowedCurrentStatuses) && allowedCurrentStatuses.length > 0
       ? { $in: allowedCurrentStatuses }
-      : { $nin: ['delivered', 'cancelled'] };
+      : { $nin: ['delivered', ...UNPAID_STATUSES] };
 
   const applyCancel = async (session = null) => {
     const updatedOrder = await Order.findOneAndUpdate(
@@ -57,7 +64,7 @@ export async function cancelOrderAndRestoreStock({
       },
       {
         $set: {
-          orderStatus: 'cancelled',
+          orderStatus: status,
           stockRestored: true,
           cancellation: {
             cancelledAt: now,
@@ -67,7 +74,7 @@ export async function cancelOrderAndRestoreStock({
         },
         $push: {
           statusHistory: {
-            status: 'cancelled',
+            status,
             changedAt: now,
             note: cleanReason,
           },
@@ -80,15 +87,24 @@ export async function cancelOrderAndRestoreStock({
       return null;
     }
 
+    const notRestocked = [];
     for (const item of updatedOrder.items) {
-      await Product.updateOne(
+      const { matchedCount } = await Product.updateOne(
         { _id: item.product, 'sizes.size': item.size },
         { $inc: { 'sizes.$.stock': item.quantity } },
         session ? { session } : {}
       );
+      if (matchedCount === 0) {
+        notRestocked.push({ name: item.name, size: item.size, quantity: item.quantity });
+      }
     }
+    if (notRestocked.length === 0) return updatedOrder;
 
-    return updatedOrder;
+    return Order.findOneAndUpdate(
+      { _id: orderId },
+      { $set: { 'cancellation.notRestocked': notRestocked } },
+      { returnDocument: 'after', session }
+    );
   };
 
   const session = await mongoose.startSession();

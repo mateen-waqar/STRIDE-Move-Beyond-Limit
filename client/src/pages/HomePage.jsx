@@ -10,7 +10,13 @@ import {
 import { subscribeToNewsletter } from '../services/storeService.js';
 import { useProducts } from '../hooks/useProducts.js';
 import { useStorefront } from '../hooks/useStorefront.js';
-import { describeSizes, formatPKR, handleImageFallback, pluralize } from '../utils/formatters.js';
+import {
+  describeSizes,
+  formatPKR,
+  handleImageFallback,
+  isInStock,
+  pluralize,
+} from '../utils/formatters.js';
 import { productImage } from '../utils/images.js';
 import HeroVideo from '../components/HeroVideo.jsx';
 import ProductGrid from '../components/ProductGrid.jsx';
@@ -413,8 +419,9 @@ function Newsletter() {
 
 export default function HomePage() {
   const { products, loading, error, retry } = useProducts({ sort: 'newest' });
-  const types = summarizeTypes(products);
-  const budget = products
+  const inStock = products.filter(isInStock);
+  const types = summarizeTypes(inStock);
+  const budget = inStock
     .filter((p) => p.price < BUDGET_LIMIT)
     .sort((a, b) => a.price - b.price)
     .slice(0, 3);
