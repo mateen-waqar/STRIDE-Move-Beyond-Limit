@@ -38,6 +38,8 @@ function sanitizeProductPayload(body) {
       body.compareAtPrice !== undefined && body.compareAtPrice !== null && body.compareAtPrice !== ''
         ? Number(body.compareAtPrice)
         : null,
+    // Left out when missing, so an update without it keeps the saved condition
+    ...(body.condition !== undefined && { condition: Number(body.condition) }),
     category: body.category,
     gender: body.gender !== undefined ? String(body.gender).trim() : 'Men',
     images,
@@ -71,6 +73,12 @@ function validateProductFields(data) {
     (Number.isNaN(data.compareAtPrice) || data.compareAtPrice < 0)
   ) {
     return 'Compare-at price must be a valid non-negative number.';
+  }
+  if (
+    data.condition !== undefined &&
+    !(data.condition >= 1 && data.condition <= 10 && Number.isInteger(data.condition * 2))
+  ) {
+    return 'Condition must be between 1 and 10, in steps of 0.5.';
   }
   if (!data.category || !isValidObjectId(data.category)) {
     return 'A valid category is required.';

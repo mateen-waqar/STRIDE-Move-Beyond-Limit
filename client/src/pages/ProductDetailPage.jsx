@@ -172,6 +172,12 @@ export default function ProductDetailPage() {
                 </p>
               )}
             </div>
+            {product.condition && (
+              <p className="mt-3 text-xs font-semibold tracking-[0.14em] text-neutral-800 uppercase">
+                Condition:{' '}
+                <span className="font-normal text-neutral-500">{product.condition}/10</span>
+              </p>
+            )}
 
             {(product.colors || []).length > 0 && (
               <div className="mt-8">

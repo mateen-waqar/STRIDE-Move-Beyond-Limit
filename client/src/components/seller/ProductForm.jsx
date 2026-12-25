@@ -21,6 +21,7 @@ export default function ProductForm({
   const [description, setDescription] = useState(initialData?.description || '');
   const [price, setPrice] = useState(initialData?.price ?? '');
   const [compareAtPrice, setCompareAtPrice] = useState(initialData?.compareAtPrice ?? '');
+  const [condition, setCondition] = useState(initialData?.condition ?? 8);
   const [category, setCategory] = useState(
     initialData?.category?._id || initialData?.category || categories[0]?._id || ''
   );
@@ -72,6 +73,10 @@ export default function ProductForm({
       setFormError('Please enter a valid non-negative price.');
       return;
     }
+    if (!(Number(condition) >= 1 && Number(condition) <= 10)) {
+      setFormError('Condition must be between 1 and 10.');
+      return;
+    }
     if (!category) {
       setFormError('Please select a category (create one in Categories first if none exist).');
       return;
@@ -95,6 +100,7 @@ export default function ProductForm({
       description: description.trim(),
       price: Number(price),
       compareAtPrice: compareAtPrice !== '' ? Number(compareAtPrice) : null,
+      condition: Number(condition),
       category,
       gender: 'Men',
       sku: sku.trim().toUpperCase(),
@@ -367,6 +373,26 @@ export default function ProductForm({
                 value={price}
                 onChange={(e) => setPrice(e.target.value)}
                 placeholder="24500"
+                className="mt-1.5 w-full border border-neutral-300 px-3.5 py-2.5 text-sm focus:border-neutral-950 focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label
+                htmlFor="product-condition"
+                className="block text-xs font-medium text-neutral-700"
+              >
+                Condition (out of 10) *
+              </label>
+              <input
+                id="product-condition"
+                type="number"
+                min="1"
+                max="10"
+                step="0.5"
+                required
+                value={condition}
+                onChange={(e) => setCondition(e.target.value)}
                 className="mt-1.5 w-full border border-neutral-300 px-3.5 py-2.5 text-sm focus:border-neutral-950 focus:outline-none"
               />
             </div>
