@@ -1,7 +1,280 @@
 @import "tailwindcss";
+@import "@fontsource-variable/archivo/wdth.css";
+
+/*
+ * STRIDE design tokens.
+ * Yellow is always a field behind ink, never text on white (it would be unreadable).
+ */
+@theme {
+  --font-sans: "Archivo Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+
+  --color-tag: #ffd60a;
+  --color-tag-deep: #f2c500;
+  --color-ink: #111111;
+  --color-body: #4d4d4d;
+  --color-line: #dcdcdc;
+  --color-photo: #f1f1f1;
+}
 
 @layer base {
   html {
-    font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-family: var(--font-sans);
+    -webkit-text-size-adjust: 100%;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  button:not(:disabled),
+  select,
+  summary,
+  label:has(input[type="checkbox"]) {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 3px solid var(--color-ink);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 2px #fff;
+  }
+
+  dialog::backdrop {
+    background: rgb(17 17 17 / 0.6);
+  }
+}
+
+@layer components {
+  .shell {
+    margin-inline: auto;
+    width: 100%;
+    max-width: 84rem;
+    padding-inline: clamp(1rem, 4vw, 2.5rem);
+  }
+
+  /* Extended cut, matching the wide lettering in the logo */
+  .display {
+    font-stretch: 125%;
+    font-weight: 800;
+    line-height: 1.04;
+    letter-spacing: -0.02em;
+    color: var(--color-ink);
+  }
+
+  /* Condensed cut, like the size and price on a shoebox label */
+  .figure {
+    font-stretch: 75%;
+    font-weight: 700;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Buttons */
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 3rem;
+    border: 2px solid var(--color-ink);
+    padding: 0.625rem 1.375rem;
+    font-size: 1rem;
+    font-weight: 650;
+    line-height: 1.2;
+    text-align: center;
+    color: var(--color-ink);
+    background: #fff;
+    transition:
+      background-color 150ms,
+      color 150ms;
+  }
+  .btn:hover:not(:disabled) {
+    background: var(--color-ink);
+    color: #fff;
+  }
+  .btn:disabled {
+    cursor: not-allowed;
+    border-color: #c4c4c4;
+    background: #ececec;
+    color: #6b6b6b;
+  }
+  .btn-primary {
+    background: var(--color-ink);
+    color: #fff;
+  }
+  .btn-primary:hover:not(:disabled) {
+    background: var(--color-tag);
+    color: var(--color-ink);
+  }
+  .btn-tag {
+    border-color: var(--color-tag);
+    background: var(--color-tag);
+  }
+  .btn-tag:hover:not(:disabled) {
+    border-color: #fff;
+    background: #fff;
+    color: var(--color-ink);
+  }
+  .btn-danger {
+    border-color: #b42318;
+    color: #b42318;
+  }
+  .btn-danger:hover:not(:disabled) {
+    background: #b42318;
+    color: #fff;
+  }
+  .btn-sm {
+    min-height: 2.25rem;
+    border-width: 1px;
+    padding: 0.375rem 0.75rem;
+    font-size: 0.875rem;
+  }
+
+  .icon-btn {
+    position: relative;
+    display: inline-flex;
+    height: 2.75rem;
+    width: 2.75rem;
+    flex: none;
+    align-items: center;
+    justify-content: center;
+    transition: background-color 150ms;
+  }
+  .icon-btn:hover {
+    background: var(--color-tag);
+    color: var(--color-ink);
+  }
+
+  .link {
+    font-weight: 600;
+    text-decoration: underline;
+    text-decoration-thickness: 2px;
+    text-underline-offset: 0.3em;
+    text-decoration-color: var(--color-tag-deep);
+  }
+  .link:hover {
+    text-decoration-color: currentColor;
+  }
+
+  /* Forms. 16px inputs stop iPhones zooming in on focus. */
+  .label {
+    display: block;
+    margin-bottom: 0.375rem;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    color: var(--color-ink);
+  }
+  .field {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    min-height: 3rem;
+    border: 1px solid #8a8a8a;
+    background: #fff;
+    padding: 0.625rem 0.875rem;
+    font-size: 1rem;
+    color: var(--color-ink);
+  }
+  .field::placeholder {
+    color: #757575;
+  }
+  .field:focus {
+    border-color: var(--color-ink);
+    outline: 2px solid var(--color-ink);
+    outline-offset: 0;
+    box-shadow: none;
+  }
+  .field-sm {
+    min-height: 2.5rem;
+    padding: 0.375rem 0.75rem;
+  }
+
+  /* A choice in a set: sizes, colours, filters */
+  .option {
+    display: inline-flex;
+    min-height: 2.75rem;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border: 1px solid #8a8a8a;
+    background: #fff;
+    padding: 0.375rem 0.75rem;
+    font-size: 0.9375rem;
+    font-weight: 550;
+    color: var(--color-ink);
+  }
+  .option:hover:not(:disabled) {
+    border-color: var(--color-ink);
+    box-shadow: inset 0 0 0 1px var(--color-ink);
+  }
+  .option[aria-pressed="true"],
+  .option[aria-pressed="true"]:hover {
+    border-color: var(--color-ink);
+    background: var(--color-ink);
+    color: #fff;
+  }
+  .option:disabled {
+    cursor: not-allowed;
+    border-color: #dcdcdc;
+    background: linear-gradient(to top right, transparent 48%, #c4c4c4 49% 51%, transparent 52%) #f6f6f6;
+    color: #757575;
+  }
+
+  /* Seller dashboard */
+  .panel {
+    border: 1px solid var(--color-line);
+    background: #fff;
+  }
+  .panel-title {
+    font-size: 1.0625rem;
+    font-weight: 700;
+    color: var(--color-ink);
+  }
+  .data-table {
+    width: 100%;
+    text-align: left;
+    font-size: 0.875rem;
+  }
+  .data-table thead {
+    border-bottom: 2px solid var(--color-ink);
+    color: var(--color-body);
+  }
+  .data-table th {
+    padding: 0.75rem 1.25rem;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+  .data-table td {
+    padding: 0.875rem 1.25rem;
+  }
+  .data-table tbody tr + tr {
+    border-top: 1px solid #ebebeb;
+  }
+  .data-table tbody tr:hover {
+    background: #fafafa;
+  }
+
+  .skeleton {
+    animation: skeleton 1.4s ease-in-out infinite alternate;
+    background: var(--color-photo);
+  }
+}
+
+@keyframes skeleton {
+  to {
+    background: #e2e2e2;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
   }
 }
