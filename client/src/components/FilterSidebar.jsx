@@ -1,151 +1,102 @@
-import { ALL_SIZES, COLOR_FILTERS, MENS_CATEGORIES } from '../data/products.js';
+import {
+  ALL_SIZES,
+  COLOR_FILTERS,
+  MENS_CATEGORIES,
+  PRICE_RANGES,
+} from '../data/products.js';
 
-const PRICE_RANGES = [
-  { id: 'all', label: 'All Prices' },
-  { id: 'under-4k', label: 'Under PKR 4,000' },
-  { id: '4k-6k', label: 'PKR 4,000 – 6,000' },
-  { id: 'above-6k', label: 'Above PKR 6,000' },
-];
+function FilterGroup({ title, children }) {
+  return (
+    <fieldset className="border-t border-line pt-5">
+      <legend className="float-left mb-3 w-full font-bold">{title}</legend>
+      <div className="clear-both">{children}</div>
+    </fieldset>
+  );
+}
 
-export default function FilterSidebar({
-  categories = [],
-  selectedCategory,
-  onCategoryChange,
-  selectedSize,
-  onSizeChange,
-  selectedColor,
-  onColorChange,
-  selectedPrice,
-  onPriceChange,
-  inStockOnly,
-  onInStockChange,
-  onReset,
-}) {
+/** Shop filters. `filters` holds the current values and `onChange(name, value)` updates one. */
+export default function FilterSidebar({ categories = [], filters, onChange }) {
   const categoryNames = categories.length > 0 ? categories.map((c) => c.name) : MENS_CATEGORIES;
-  const categoryOptions = ['All', ...categoryNames];
+  const toggle = (name, value) => onChange(name, filters[name] === value ? '' : value);
 
   return (
-    <aside className="space-y-8">
-      <div className="flex items-center justify-between border-b border-neutral-200 pb-3">
-        <h2 className="text-xs font-semibold tracking-[0.18em] text-neutral-950 uppercase">
-          Filters
-        </h2>
-        <button
-          type="button"
-          onClick={onReset}
-          className="text-xs text-neutral-500 underline underline-offset-4 hover:text-neutral-950"
-        >
-          Reset
-        </button>
-      </div>
+    <div className="space-y-6">
+      <FilterGroup title="UK size">
+        <div className="grid grid-cols-4 gap-2">
+          {ALL_SIZES.map((size) => (
+            <button
+              key={size}
+              type="button"
+              aria-label={size}
+              aria-pressed={filters.size === size}
+              onClick={() => toggle('size', size)}
+              className="option figure px-1 text-xl"
+            >
+              {size.replace('UK ', '')}
+            </button>
+          ))}
+        </div>
+      </FilterGroup>
 
-      {/* Category */}
-      <div>
-        <h3 className="text-xs font-semibold tracking-[0.14em] text-neutral-800 uppercase">
-          Men&rsquo;s Category
-        </h3>
-        <div className="mt-3 space-y-2">
-          {categoryOptions.map((category) => (
+      <FilterGroup title="Type">
+        <div className="flex flex-wrap gap-2">
+          {categoryNames.map((category) => (
             <button
               key={category}
               type="button"
-              onClick={() => onCategoryChange(category)}
-              className={`block w-full text-left text-sm transition-colors ${
-                selectedCategory === category
-                  ? 'font-semibold text-neutral-950'
-                  : 'text-neutral-500 hover:text-neutral-950'
-              }`}
+              aria-pressed={filters.category === category}
+              onClick={() => toggle('category', category)}
+              className="option"
             >
               {category}
             </button>
           ))}
         </div>
-      </div>
+      </FilterGroup>
 
-      {/* Availability */}
-      <div>
-        <h3 className="text-xs font-semibold tracking-[0.14em] text-neutral-800 uppercase">
-          Availability
-        </h3>
-        <label className="mt-3 flex cursor-pointer items-center gap-2.5 text-sm text-neutral-700">
-          <input
-            type="checkbox"
-            checked={inStockOnly}
-            onChange={(e) => onInStockChange(e.target.checked)}
-            className="h-4 w-4 accent-neutral-950"
-          />
-          In Stock Only
-        </label>
-      </div>
-
-      {/* Size */}
-      <div>
-        <h3 className="text-xs font-semibold tracking-[0.14em] text-neutral-800 uppercase">
-          Shoe Size (UK)
-        </h3>
-        <div className="mt-3 grid grid-cols-3 gap-2">
-          {ALL_SIZES.map((size) => (
-            <button
-              key={size}
-              type="button"
-              onClick={() => onSizeChange(selectedSize === size ? '' : size)}
-              className={`border py-1.5 text-xs font-medium transition-colors ${
-                selectedSize === size
-                  ? 'border-neutral-950 bg-neutral-950 text-white'
-                  : 'border-neutral-300 text-neutral-700 hover:border-neutral-950'
-              }`}
-            >
-              {size}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Color */}
-      <div>
-        <h3 className="text-xs font-semibold tracking-[0.14em] text-neutral-800 uppercase">
-          Color
-        </h3>
-        <div className="mt-3 flex flex-wrap gap-2">
-          {COLOR_FILTERS.map((color) => (
-            <button
-              key={color.label}
-              type="button"
-              onClick={() => onColorChange(selectedColor === color.label ? '' : color.label)}
-              className={`border px-3 py-1.5 text-xs font-medium transition-colors ${
-                selectedColor === color.label
-                  ? 'border-neutral-950 bg-neutral-950 text-white'
-                  : 'border-neutral-300 text-neutral-700 hover:border-neutral-950'
-              }`}
-            >
-              {color.label}
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* Price */}
-      <div>
-        <h3 className="text-xs font-semibold tracking-[0.14em] text-neutral-800 uppercase">
-          Price
-        </h3>
-        <div className="mt-3 space-y-2">
+      <FilterGroup title="Price">
+        <div className="flex flex-col gap-2">
           {PRICE_RANGES.map((range) => (
             <button
               key={range.id}
               type="button"
-              onClick={() => onPriceChange(range.id)}
-              className={`block w-full text-left text-sm transition-colors ${
-                selectedPrice === range.id
-                  ? 'font-semibold text-neutral-950'
-                  : 'text-neutral-500 hover:text-neutral-950'
-              }`}
+              aria-pressed={filters.price === range.id}
+              onClick={() => toggle('price', range.id)}
+              className="option justify-start"
             >
               {range.label}
             </button>
           ))}
         </div>
+      </FilterGroup>
+
+      <FilterGroup title="Colour">
+        <div className="flex flex-wrap gap-2">
+          {COLOR_FILTERS.map((color) => (
+            <button
+              key={color}
+              type="button"
+              aria-pressed={filters.color === color}
+              onClick={() => toggle('color', color)}
+              className="option"
+            >
+              {color}
+            </button>
+          ))}
+        </div>
+      </FilterGroup>
+
+      <div className="border-t border-line pt-4">
+        <label className="flex min-h-11 items-center gap-3">
+          <input
+            type="checkbox"
+            checked={filters.stock === 'in'}
+            onChange={(e) => onChange('stock', e.target.checked ? 'in' : '')}
+            className="h-5 w-5 accent-ink"
+          />
+          Hide sold out pairs
+        </label>
       </div>
-    </aside>
+    </div>
   );
 }
