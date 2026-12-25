@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Search } from 'lucide-react';
 import { fetchSellerCustomers } from '../../services/sellerService.js';
 import { formatPKR } from '../../utils/formatters.js';
+import Notice from '../../components/ui/Notice.jsx';
 
 export default function SellerCustomersPage() {
   const [customers, setCustomers] = useState([]);
@@ -35,15 +36,12 @@ export default function SellerCustomersPage() {
   return (
     <div className="space-y-6">
       <div>
-        <p className="text-[11px] font-semibold tracking-[0.2em] text-neutral-500 uppercase">
-          Directory
-        </p>
-        <h1 className="mt-1 text-2xl font-semibold tracking-tight text-neutral-950">Customers</h1>
+        <h1 className="display text-[2.75rem] sm:text-[3.25rem]">Customers</h1>
       </div>
 
-      <div className="border border-neutral-200 bg-white p-4">
+      <div className="panel p-4">
         <div className="relative max-w-sm">
-          <Search className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-neutral-400" />
+          <Search className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-body" />
           <input
             type="text"
             value={search}
@@ -51,50 +49,41 @@ export default function SellerCustomersPage() {
               setPage(1);
               setSearch(e.target.value);
             }}
-            placeholder="Search name, email, or phone..."
-            className="w-full border border-neutral-300 py-2 pr-3 pl-9 text-xs focus:border-neutral-950 focus:outline-none"
+            aria-label="Search customers"
+            placeholder="Name, email or phone"
+            className="field pr-3 pl-9"
           />
         </div>
       </div>
 
-      {error && (
-        <div className="border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">
-          {error}
-        </div>
-      )}
+      {error && <Notice>{error}</Notice>}
 
-      <div className="overflow-x-auto border border-neutral-200 bg-white">
+      <div className="overflow-x-auto panel">
         {loading ? (
-          <div className="p-12 text-center text-xs tracking-[0.16em] text-neutral-500 uppercase">
-            Loading customers...
-          </div>
+          <div className="p-12 text-center text-[15px] text-body">Loading customers…</div>
         ) : customers.length === 0 ? (
-          <div className="p-12 text-center text-xs text-neutral-500">
-            No registered customers found.
-          </div>
+          <div className="p-12 text-center text-[15px] text-body">No customers match.</div>
         ) : (
-          <table className="w-full min-w-[700px] text-left text-xs">
-            <thead className="border-b border-neutral-200 bg-neutral-50 text-[11px] font-semibold tracking-[0.12em] text-neutral-500 uppercase">
+          <table className="data-table min-w-[700px]">
+            <thead>
               <tr>
-                <th className="px-5 py-3.5">Customer</th>
-                <th className="px-5 py-3.5">Email</th>
-                <th className="px-5 py-3.5">Phone</th>
-                <th className="px-5 py-3.5">Total Orders</th>
-                <th className="px-5 py-3.5">Total Spending</th>
-                <th className="px-5 py-3.5">Last Order</th>
+                <th>Customer</th>
+                <th>Email</th>
+                <th>Phone</th>
+                <th>Orders</th>
+                <th>Spent</th>
+                <th>Last order</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-neutral-100">
+            <tbody>
               {customers.map((c) => (
-                <tr key={c._id} className="hover:bg-neutral-50/70">
-                  <td className="px-5 py-4 font-medium text-neutral-950">{c.name}</td>
-                  <td className="px-5 py-4 text-neutral-700">{c.email}</td>
-                  <td className="px-5 py-4 text-neutral-600">{c.phone || '—'}</td>
-                  <td className="px-5 py-4 text-neutral-900">{c.totalOrders}</td>
-                  <td className="px-5 py-4 font-semibold text-neutral-950">
-                    {formatPKR(c.totalSpending)}
-                  </td>
-                  <td className="px-5 py-4 text-neutral-600">
+                <tr key={c._id}>
+                  <td className="font-medium text-ink">{c.name}</td>
+                  <td className="text-body">{c.email}</td>
+                  <td className="text-body">{c.phone || '—'}</td>
+                  <td className="text-ink">{c.totalOrders}</td>
+                  <td className="font-semibold text-ink">{formatPKR(c.totalSpending)}</td>
+                  <td className="text-body">
                     {c.lastOrderDate
                       ? new Date(c.lastOrderDate).toLocaleDateString('en-PK', {
                           year: 'numeric',
@@ -111,7 +100,7 @@ export default function SellerCustomersPage() {
       </div>
 
       {pagination.totalPages > 1 && (
-        <div className="flex items-center justify-between text-xs text-neutral-600">
+        <div className="flex items-center justify-between text-[15px] text-body">
           <span>
             Page {pagination.page} of {pagination.totalPages} ({pagination.totalCount} customers)
           </span>
@@ -120,7 +109,7 @@ export default function SellerCustomersPage() {
               type="button"
               disabled={page <= 1}
               onClick={() => setPage((p) => Math.max(1, p - 1))}
-              className="border border-neutral-300 bg-white px-3 py-1.5 disabled:opacity-40"
+              className="btn btn-sm"
             >
               Previous
             </button>
@@ -128,7 +117,7 @@ export default function SellerCustomersPage() {
               type="button"
               disabled={page >= pagination.totalPages}
               onClick={() => setPage((p) => p + 1)}
-              className="border border-neutral-300 bg-white px-3 py-1.5 disabled:opacity-40"
+              className="btn btn-sm"
             >
               Next
             </button>

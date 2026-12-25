@@ -35,13 +35,11 @@ export default function HeroVideo({ src, poster }) {
         onPause={() => setPlaying(false)}
         className="absolute inset-0 h-full w-full object-cover"
       />
-      <div className="absolute inset-0 bg-gradient-to-t from-neutral-950/90 via-neutral-950/45 to-neutral-950/10" />
-      <div className="absolute inset-0 bg-gradient-to-r from-neutral-950/60 to-transparent to-70%" />
       <button
         type="button"
         onClick={togglePlayback}
         aria-label={playing ? 'Pause background video' : 'Play background video'}
-        className="absolute right-4 bottom-4 z-10 inline-flex h-10 w-10 items-center justify-center border border-white/40 text-white transition-colors hover:bg-white/10 sm:right-6 sm:bottom-6"
+        className="icon-btn absolute right-0 bottom-0 z-10 bg-ink text-white"
       >
         {playing ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}
       </button>

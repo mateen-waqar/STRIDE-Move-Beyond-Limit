@@ -1,354 +1,451 @@
-import { useEffect, useState } from 'react';
+import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { AlertCircle, ArrowRight, Check, RefreshCw } from 'lucide-react';
-import { COLLECTIONS, HERO_MEDIA } from '../data/products.js';
-import { fetchPublicProducts } from '../services/productService.js';
+import {
+  ALL_SIZES,
+  CONDITION_GUIDE,
+  HERO_POSTER,
+  HERO_VIDEO,
+  MENS_CATEGORIES,
+} from '../data/products.js';
 import { subscribeToNewsletter } from '../services/storeService.js';
+import { useProducts } from '../hooks/useProducts.js';
+import { useStorefront } from '../hooks/useStorefront.js';
+import { describeSizes, formatPKR, handleImageFallback, pluralize } from '../utils/formatters.js';
+import { productImage } from '../utils/images.js';
 import HeroVideo from '../components/HeroVideo.jsx';
-import ProductCard from '../components/ProductCard.jsx';
-import QuickViewModal from '../components/QuickViewModal.jsx';
+import ProductGrid from '../components/ProductGrid.jsx';
+import ShoeScene from '../components/ShoeScene.jsx';
+import EmptyState from '../components/ui/EmptyState.jsx';
+import Notice from '../components/ui/Notice.jsx';
 
-export default function HomePage() {
-  const [products, setProducts] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState('');
-  const [reloadKey, setReloadKey] = useState(0);
-  const [quickViewProduct, setQuickViewProduct] = useState(null);
-  const [email, setEmail] = useState('');
-  const [subscribed, setSubscribed] = useState(false);
-  const [subscribing, setSubscribing] = useState(false);
-  const [subscribeError, setSubscribeError] = useState('');
+const NEW_COUNT = 8;
+const BUDGET_LIMIT = 4000;
 
-  useEffect(() => {
-    let active = true;
-    fetchPublicProducts({ sort: 'newest' })
-      .then((items) => {
-        if (active) {
-          setProducts(items);
-          setError('');
-        }
-      })
-      .catch((err) => {
-        if (active) {
-          setError(err.response?.data?.message || 'Unable to load footwear catalog from the server.');
-        }
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [reloadKey]);
+/** Styles in stock and the lowest price for each type, in the order the hero shows them. */
+function summarizeTypes(products) {
+  return MENS_CATEGORIES.map((name) => {
+    const prices = products.filter((p) => p.category?.name === name).map((p) => p.price);
+    return { name, count: prices.length, lowestPrice: Math.min(...prices) };
+  });
+}
 
-  const retryLoad = () => {
-    setLoading(true);
-    setError('');
-    setReloadKey((k) => k + 1);
+function placeInRoll(index, active, total) {
+  if (index === active) return 'here';
+  return (index + 1) % total === active ? 'above' : 'below';
+}
+
+function Hero({ types }) {
+  const [active, setActive] = useState(0);
+  const [size, setSize] = useState('');
+  const scene = useRef(null);
+  const { name } = types[active];
+  const shopLink = `/shop?${new URLSearchParams({ category: name, ...(size && { size }) })}`;
+
+  const showType = (index) => {
+    setActive(index);
+    scene.current?.show(index);
+  };
+  const pickSize = (next) => {
+    const value = next === size ? '' : next;
+    setSize(value);
+    scene.current?.setSize(Number(value.replace('UK ', '')));
   };
 
-  const featuredProducts = products.filter((p) => p.featured).slice(0, 4);
-  const bestSellers = (featuredProducts.length > 0 ? featuredProducts : products).slice(0, 4);
-  const newArrivals = products.slice(0, 4);
+  const lines = types.map((type) => {
+    const label = type.name.toLowerCase();
+    return type.count > 0
+      ? [`${label} from`, formatPKR(type.lowestPrice)]
+      : [label, 'worth keeping'];
+  });
 
-  const handleSubscribe = async (e) => {
+  return (
+    <section className="relative flex flex-col overflow-hidden bg-ink text-white hero-wide:h-[clamp(43.75rem,54vw,51.25rem)]">
+      <div className="pointer-events-none relative z-10 px-[clamp(1rem,4vw,3.5rem)] pt-[clamp(1.75rem,4vw,3.75rem)]">
+        <h1 className="display text-[min(15.6vw,6rem)] leading-[0.88] hero-wide:text-[clamp(3rem,8.2vw,8rem)]">
+          <span className="sr-only">Thrift sneakers, boots and joggers for men</span>
+          <span aria-hidden="true">
+            Thrift
+            {[0, 1].map((line) => (
+              <span key={line} className="roll">
+                {lines.map((text, index) => (
+                  <span
+                    key={types[index].name}
+                    data-place={placeInRoll(index, active, types.length)}
+                  >
+                    {text[line]}
+                  </span>
+                ))}
+              </span>
+            ))}
+          </span>
+        </h1>
+        <p className="mt-6 max-w-[31ch] text-lg leading-snug text-[#d9d5cf] sm:text-xl">
+          Pre-loved men&rsquo;s sneakers, boots and joggers, graded out of 10. Pay cash at your
+          door.
+        </p>
+      </div>
+
+      <ShoeScene
+        kind="hero"
+        still="/stills/hero.webp"
+        sceneRef={scene}
+        onChange={setActive}
+        className="relative h-[clamp(21rem,70vw,38rem)] hero-wide:absolute hero-wide:inset-x-0 hero-wide:top-0 hero-wide:bottom-24 hero-wide:h-auto"
+      />
+
+      <div
+        role="group"
+        aria-label="Shoe on show"
+        className="z-10 flex justify-center gap-7 pb-4 hero-wide:mt-auto hero-wide:justify-start hero-wide:px-[clamp(1rem,4vw,3.5rem)] hero-wide:pb-6"
+      >
+        {types.map((type, index) => (
+          <button
+            key={type.name}
+            type="button"
+            onClick={() => showType(index)}
+            aria-pressed={index === active}
+            className="min-h-12 border-b-3 border-transparent text-lg font-semibold text-[#b3aea7] transition-colors hover:text-white aria-pressed:border-white aria-pressed:text-white"
+          >
+            {type.name}
+          </button>
+        ))}
+      </div>
+
+      <div className="z-10 border-t border-[#4a4a4b] bg-ink hero-wide:flex hero-wide:h-24">
+        <p
+          id="hero-size-label"
+          className="pt-4 pb-2.5 text-center font-semibold hero-wide:flex hero-wide:items-center hero-wide:border-r hero-wide:border-[#4a4a4b] hero-wide:py-0 hero-wide:pr-7 hero-wide:pl-[clamp(1rem,4vw,3.5rem)] hero-wide:text-lg"
+        >
+          UK size
+        </p>
+        <div
+          role="group"
+          aria-labelledby="hero-size-label"
+          className="grid flex-1 grid-cols-7 border-t border-[#4a4a4b] hero-wide:border-t-0"
+        >
+          {ALL_SIZES.map((option) => (
+            <button
+              key={option}
+              type="button"
+              onClick={() => pickSize(option)}
+              aria-pressed={option === size}
+              aria-label={option}
+              className="figure h-16 border-[#4a4a4b] text-3xl transition-colors not-last:border-r hover:bg-[#2b2c2e] focus-visible:-outline-offset-4 focus-visible:outline-white aria-pressed:bg-white aria-pressed:text-ink hero-wide:h-auto hero-wide:text-[2.5rem]"
+            >
+              {option.replace('UK ', '')}
+            </button>
+          ))}
+        </div>
+        <Link
+          to={shopLink}
+          className="flex h-16 items-center justify-center bg-oxblood text-[1.3125rem] font-semibold transition-colors hover:bg-oxblood-light focus-visible:-outline-offset-4 focus-visible:outline-white hero-wide:h-auto hero-wide:w-[clamp(15.5rem,25vw,22.5rem)]"
+        >
+          Shop {name.toLowerCase()}
+          {size && ` in ${size}`}
+        </Link>
+      </div>
+    </section>
+  );
+}
+
+function SectionHeader({ title, to, linkText }) {
+  return (
+    <div className="mb-7 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2 sm:mb-9">
+      <h2 className="display text-[2.75rem] sm:text-6xl lg:text-7xl">{title}</h2>
+      {to && (
+        <Link to={to} className="link">
+          {linkText}
+        </Link>
+      )}
+    </div>
+  );
+}
+
+/** The three types in 3D, with the shop's video underneath. */
+function ShopByType({ types }) {
+  const scene = useRef(null);
+  return (
+    <section aria-label="Shop by type" className="bg-photo pt-12 pb-14 lg:pt-20 lg:pb-24">
+      <div className="shell">
+        <h2 className="display text-[2.75rem] sm:text-6xl lg:text-7xl">What are you after?</h2>
+      </div>
+      <ShoeScene
+        kind="line"
+        still="/stills/line.webp"
+        sceneRef={scene}
+        className="relative h-[clamp(9.5rem,31vw,28rem)]"
+      />
+      <div className="grid grid-cols-3 px-1 lg:px-4">
+        {types.map((type, index) => (
+          <Link
+            key={type.name}
+            to={`/shop?category=${type.name}`}
+            onMouseEnter={() => scene.current?.point(index)}
+            onMouseLeave={() => scene.current?.point(-1)}
+            onFocus={() => scene.current?.point(index)}
+            onBlur={() => scene.current?.point(-1)}
+            className="px-1 pt-3 pb-5 text-center"
+          >
+            <span className="display block text-[clamp(1.375rem,3vw,2.75rem)]">{type.name}</span>
+            <span className="mt-1.5 block text-body">{pluralize(type.count, 'style')}</span>
+          </Link>
+        ))}
+      </div>
+      <div className="shell mt-6 lg:mt-10">
+        <div className="rise relative aspect-[16/10] overflow-hidden rounded-chip bg-ink sm:aspect-[21/9]">
+          <HeroVideo src={HERO_VIDEO} poster={HERO_POSTER} />
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/** The cheapest pairs as short rows, so the price reads first. */
+function Budget({ products }) {
+  return (
+    <section className="shell py-14 lg:py-20">
+      <SectionHeader
+        title={`Under ${formatPKR(BUDGET_LIMIT)}`}
+        to="/shop?price=under-4k&sort=price-asc"
+        linkText="See all in this price range"
+      />
+      <ul className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
+        {products.map((product) => (
+          <li key={product._id} className="border-t border-ink pt-4">
+            <Link to={`/product/${product._id}`} className="group flex items-center gap-4">
+              <img
+                {...productImage(product.images?.[0], '128px')}
+                alt=""
+                loading="lazy"
+                onError={handleImageFallback}
+                className="h-28 w-28 shrink-0 rounded-chip bg-photo object-cover sm:h-32 sm:w-32"
+              />
+              <span className="min-w-0">
+                <span className="figure block text-[2.5rem]">{formatPKR(product.price)}</span>
+                <span className="mt-2 block font-semibold break-words group-hover:underline">
+                  {product.name}
+                </span>
+                <span className="mt-0.5 block text-[15px] text-body">
+                  {describeSizes(product.sizes)}
+                </span>
+              </span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+const SHOE_VIEWS = [
+  { id: 'side', label: 'Side' },
+  { id: 'toe', label: 'Toe' },
+  { id: 'heel', label: 'Heel' },
+  { id: 'sole', label: 'Sole' },
+];
+
+function ConditionGuide() {
+  const [view, setView] = useState('side');
+  const scene = useRef(null);
+  const showView = (id) => {
+    setView(id);
+    scene.current?.show(id);
+  };
+
+  return (
+    <section className="bg-ink text-white">
+      <div className="shell grid items-center gap-x-16 gap-y-10 py-14 lg:grid-cols-[1fr_1.35fr] lg:py-24">
+        <div>
+          <h2 className="display text-[2.75rem] sm:text-6xl lg:text-7xl">What the score means</h2>
+          <p className="mt-4 max-w-[40ch] text-lg text-neutral-300">
+            Thrift shoes have been worn before. The score on each pair tells you how much, so you
+            know what will arrive.
+          </p>
+          <dl className="mt-7">
+            {CONDITION_GUIDE.map((row) => (
+              <div
+                key={row.grade}
+                className="flex items-center gap-6 border-t border-neutral-600 py-3 last:border-b"
+              >
+                <dt className="figure w-20 shrink-0 text-[2.5rem] sm:w-24">{row.grade}</dt>
+                <dd>
+                  <p className="text-lg font-semibold">{row.title}</p>
+                  <p className="text-neutral-300">{row.text}</p>
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </div>
+        <div>
+          <ShoeScene
+            kind="inspect"
+            still="/stills/inspect.webp"
+            sceneRef={scene}
+            onChange={setView}
+            className="relative h-[clamp(18.75rem,38vw,33.75rem)]"
+          />
+          <div role="group" aria-label="Turn the shoe" className="flex justify-center gap-1.5">
+            {SHOE_VIEWS.map(({ id, label }) => (
+              <button
+                key={id}
+                type="button"
+                onClick={() => showView(id)}
+                aria-pressed={view === id}
+                className="min-h-12 rounded-chip border border-neutral-500 px-5 font-semibold transition-colors hover:border-white focus-visible:outline-white aria-pressed:border-white aria-pressed:bg-white aria-pressed:text-ink"
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+          <p className="mt-3.5 text-center text-neutral-300">Drag the shoe to turn it.</p>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function HowItWorks() {
+  const { shippingFee, freeShippingThreshold } = useStorefront().storeSettings;
+  const alwaysFree = shippingFee === 0 || freeShippingThreshold === 0;
+  const steps = [
+    {
+      title: 'Choose your pair',
+      text: 'Check the photos, the condition score and your UK size, then add it to your bag.',
+    },
+    {
+      title: 'Give us your address',
+      text: alwaysFree
+        ? 'Delivery is free on every order.'
+        : `Delivery is ${formatPKR(shippingFee)}, or free from ${formatPKR(freeShippingThreshold)}.`,
+    },
+    {
+      title: 'Pay when it arrives',
+      text: 'Cash on delivery. You can cancel any time before the order is being packed.',
+    },
+  ];
+
+  return (
+    <section className="shell py-16 lg:py-24">
+      <SectionHeader title="How ordering works" />
+      <ol className="grid gap-x-10 gap-y-8 md:grid-cols-3">
+        {steps.map((step, index) => (
+          <li key={step.title} className="border-t border-ink pt-4">
+            <span className="figure text-6xl" aria-hidden="true">
+              {index + 1}
+            </span>
+            <h3 className="mt-3 text-xl font-bold">{step.title}</h3>
+            <p className="mt-1.5 max-w-[38ch] text-body">{step.text}</p>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+function Newsletter() {
+  const [email, setEmail] = useState('');
+  const [subscribed, setSubscribed] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (!email.trim()) return;
-    setSubscribeError('');
-    setSubscribing(true);
+    setError('');
+    setSaving(true);
     try {
       await subscribeToNewsletter(email.trim());
       setSubscribed(true);
       setEmail('');
     } catch (err) {
-      setSubscribeError(
-        err.response?.data?.message || 'Unable to save your sign-up. Please try again.'
-      );
+      setError(err.response?.data?.message || 'We could not save your email. Please try again.');
     } finally {
-      setSubscribing(false);
+      setSaving(false);
     }
   };
 
   return (
-    <div className="bg-white">
-      {/* Hero Section */}
-      <section className="relative overflow-hidden bg-neutral-950 text-white">
-        <HeroVideo src={HERO_MEDIA.heroVideo} poster={HERO_MEDIA.heroPoster} />
-
-        <div className="relative mx-auto flex min-h-[78vh] max-w-7xl flex-col justify-end px-4 py-16 sm:px-6 sm:py-24 lg:px-8">
-          <p className="text-xs font-semibold tracking-[0.28em] text-neutral-300 uppercase">
-            STRIDE &bull; Exclusive Men&rsquo;s Footwear
-          </p>
-          <h1 className="mt-4 max-w-3xl text-5xl font-bold tracking-tight text-white sm:text-7xl">
-            MOVE BEYOND LIMITS.
-          </h1>
-          <p className="mt-5 max-w-xl text-sm leading-relaxed text-neutral-300 sm:text-base">
-            Precision-engineered men&rsquo;s sneakers, structured boots, and high-rebound joggers
-            built for relentless daily motion.
-          </p>
-          <div className="mt-8 flex flex-wrap gap-4">
-            <Link
-              to="/shop"
-              className="inline-flex items-center gap-2 bg-white px-7 py-3.5 text-xs font-semibold tracking-[0.18em] text-neutral-950 uppercase transition-colors hover:bg-neutral-200"
-            >
-              Shop Now
-              <ArrowRight className="h-4 w-4" />
-            </Link>
-            <Link
-              to="/new-arrivals"
-              className="inline-flex items-center border border-white/50 px-7 py-3.5 text-xs font-semibold tracking-[0.18em] text-white uppercase transition-colors hover:border-white hover:bg-white/10"
-            >
-              Explore Collection
-            </Link>
-          </div>
-        </div>
-      </section>
-
-      {/* Featured Collections */}
-      <section className="mx-auto max-w-7xl px-4 py-20 sm:px-6 lg:px-8">
-        <div className="flex items-end justify-between border-b border-neutral-200 pb-4">
-          <div>
-            <p className="text-[11px] font-semibold tracking-[0.2em] text-neutral-500 uppercase">
-              Curated Lines
-            </p>
-            <h2 className="mt-1 text-2xl font-semibold tracking-tight text-neutral-950 sm:text-3xl">
-              Featured Collections
-            </h2>
-          </div>
-          <Link
-            to="/shop"
-            className="text-xs font-medium tracking-[0.14em] text-neutral-950 uppercase hover:underline"
-          >
-            View All
-          </Link>
-        </div>
-
-        <div className="mt-8 grid gap-6 md:grid-cols-3">
-          {COLLECTIONS.map((col) => (
-            <Link
-              key={col.id}
-              to={`/shop?category=${encodeURIComponent(col.filterCategory)}`}
-              className="group relative aspect-[4/5] overflow-hidden bg-neutral-100"
-            >
-              <img
-                src={col.image}
-                alt={col.name}
-                loading="lazy"
-                className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/15 to-transparent" />
-              <div className="absolute inset-x-0 bottom-0 p-6 text-white">
-                <h3 className="text-lg font-semibold tracking-tight">{col.name}</h3>
-                <p className="mt-1 text-xs text-neutral-200">{col.subtitle}</p>
-              </div>
-            </Link>
-          ))}
-        </div>
-      </section>
-
-      {/* Best-Selling / Featured Shoes */}
-      <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-        <div className="flex items-end justify-between border-b border-neutral-200 pb-4">
-          <div>
-            <p className="text-[11px] font-semibold tracking-[0.2em] text-neutral-500 uppercase">
-              Most Requested
-            </p>
-            <h2 className="mt-1 text-2xl font-semibold tracking-tight text-neutral-950 sm:text-3xl">
-              Featured Footwear
-            </h2>
-          </div>
-          <Link
-            to="/shop"
-            className="text-xs font-medium tracking-[0.14em] text-neutral-950 uppercase hover:underline"
-          >
-            Shop All
-          </Link>
-        </div>
-
-        {loading ? (
-          <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
-            {[1, 2, 3, 4].map((n) => (
-              <div key={n} className="aspect-[4/5] animate-pulse bg-neutral-100" />
-            ))}
-          </div>
-        ) : error ? (
-          <div className="mt-8 flex flex-wrap items-center justify-between gap-4 border border-red-200 bg-red-50 px-6 py-5 text-xs text-red-700">
-            <div className="flex items-center gap-2.5">
-              <AlertCircle className="h-4 w-4 shrink-0" />
-              <span>{error}</span>
-            </div>
-            <button
-              type="button"
-              onClick={retryLoad}
-              className="inline-flex items-center gap-1.5 border border-red-300 bg-white px-3 py-1.5 font-medium text-red-800 hover:bg-red-100"
-            >
-              <RefreshCw className="h-3.5 w-3.5" />
-              Retry
-            </button>
-          </div>
-        ) : bestSellers.length === 0 ? (
-          <div className="mt-8 border border-neutral-200 bg-neutral-50 px-6 py-12 text-center text-xs text-neutral-500">
-            No active footwear products published yet. Add products from the Seller Console to
-            display them here.
-          </div>
-        ) : (
-          <div className="mt-8 grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
-            {bestSellers.map((product) => (
-              <ProductCard
-                key={product._id}
-                product={product}
-                onQuickView={setQuickViewProduct}
-              />
-            ))}
-          </div>
-        )}
-      </section>
-
-      {/* Promotional Banner */}
-      <section className="my-16 bg-neutral-950 text-white">
-        <div className="mx-auto grid max-w-7xl items-center md:grid-cols-2">
-          <div className="px-6 py-16 sm:px-12 lg:px-16">
-            <p className="text-[11px] font-semibold tracking-[0.24em] text-neutral-400 uppercase">
-              Limited Release
-            </p>
-            <h2 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">
-              Apex Carbon Series. Built for Race Pace.
-            </h2>
-            <p className="mt-4 text-sm leading-relaxed text-neutral-300">
-              Dual-density nitrogen cushioning paired with a full-length carbon plate for
-              propulsive transitions from kilometer one to the finish line.
-            </p>
-            <Link
-              to="/shop"
-              className="mt-8 inline-flex items-center gap-2 border border-white px-6 py-3 text-xs font-semibold tracking-[0.18em] text-white uppercase transition-colors hover:bg-white hover:text-neutral-950"
-            >
-              Explore Footwear
-              <ArrowRight className="h-4 w-4" />
-            </Link>
-          </div>
-          <div className="aspect-[4/3] w-full overflow-hidden bg-neutral-900 md:aspect-auto md:h-full">
-            <img
-              src={HERO_MEDIA.promoImage}
-              alt="STRIDE Apex Carbon"
-              loading="lazy"
-              className="h-full w-full object-cover"
-            />
-          </div>
-        </div>
-      </section>
-
-      {/* New Arrivals */}
-      <section className="mx-auto max-w-7xl px-4 py-12 sm:px-6 lg:px-8">
-        <div className="flex items-end justify-between border-b border-neutral-200 pb-4">
-          <div>
-            <p className="text-[11px] font-semibold tracking-[0.2em] text-neutral-500 uppercase">
-              Just Landed
-            </p>
-            <h2 className="mt-1 text-2xl font-semibold tracking-tight text-neutral-950 sm:text-3xl">
-              New Arrivals
-            </h2>
-          </div>
-          <Link
-            to="/new-arrivals"
-            className="text-xs font-medium tracking-[0.14em] text-neutral-950 uppercase hover:underline"
-          >
-            View All New
-          </Link>
-        </div>
-
-        {!loading && !error && newArrivals.length > 0 && (
-          <div className="mt-8 grid gap-x-6 gap-y-10 sm:grid-cols-2 lg:grid-cols-4">
-            {newArrivals.map((product) => (
-              <ProductCard
-                key={product._id}
-                product={product}
-                onQuickView={setQuickViewProduct}
-              />
-            ))}
-          </div>
-        )}
-      </section>
-
-      {/* Brand Story */}
-      <section className="border-t border-neutral-200 bg-neutral-50 py-20">
-        <div className="mx-auto grid max-w-7xl items-center gap-12 px-4 sm:px-6 lg:grid-cols-2 lg:px-8">
-          <div className="aspect-[4/3] overflow-hidden bg-neutral-200">
-            <img
-              src={HERO_MEDIA.storyImage}
-              alt="STRIDE Footwear Design Studio"
-              loading="lazy"
-              className="h-full w-full object-cover"
-            />
-          </div>
-          <div>
-            <p className="text-[11px] font-semibold tracking-[0.24em] text-neutral-500 uppercase">
-              Our Philosophy
-            </p>
-            <h2 className="mt-3 text-3xl font-semibold tracking-tight text-neutral-950">
-              Stripped Back to Pure Motion.
-            </h2>
-            <p className="mt-4 text-sm leading-relaxed text-neutral-600">
-              STRIDE was founded as an exclusively men&rsquo;s footwear house built on a singular
-              principle: remove every unnecessary ounce and visual distraction until only
-              performance and form remain. Across Sneakers, Boots, and Joggers, every pair is
-              engineered for durability, balance, and all-day comfort.
-            </p>
-          </div>
-        </div>
-      </section>
-
-      {/* Newsletter */}
-      <section className="border-t border-neutral-200 bg-white py-20">
-        <div className="mx-auto max-w-xl px-4 text-center sm:px-6">
-          <p className="text-[11px] font-semibold tracking-[0.24em] text-neutral-500 uppercase">
-            STRIDE Dispatch
-          </p>
-          <h2 className="mt-2 text-2xl font-semibold tracking-tight text-neutral-950 sm:text-3xl">
-            First Access to Drops
+    <section className="bg-oxblood text-white">
+      <div className="shell grid items-center gap-x-16 gap-y-7 py-14 lg:grid-cols-2 lg:py-20">
+        <div>
+          <h2 className="display text-[2.75rem] sm:text-6xl lg:text-7xl">
+            Hear about new pairs first
           </h2>
-          <p className="mt-3 text-sm text-neutral-600">
-            Receive early notifications for limited colorways, restocks, and seasonal releases.
+          <p className="mt-3 max-w-[44ch] text-lg leading-snug">
+            Good thrift sells fast. Leave your email to hear when new shoes arrive.
           </p>
-
+        </div>
+        <div>
           {subscribed ? (
-            <div className="mt-6 inline-flex items-center gap-2 border border-neutral-950 bg-neutral-50 px-5 py-3 text-xs font-medium text-neutral-950">
-              <Check className="h-4 w-4" />
-              You&rsquo;re on the list for upcoming STRIDE releases.
-            </div>
+            <p
+              role="status"
+              className="rounded-chip bg-white px-5 py-4 text-lg font-semibold text-ink"
+            >
+              You&rsquo;re on the list.
+            </p>
           ) : (
-            <form onSubmit={handleSubscribe} className="mt-6 flex flex-col gap-3 sm:flex-row">
-              <input
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="Enter your email address"
-                aria-label="Email address"
-                className="flex-1 border border-neutral-300 px-4 py-3 text-sm text-neutral-950 placeholder:text-neutral-400 focus:border-neutral-950 focus:outline-none"
-              />
-              <button
-                type="submit"
-                disabled={subscribing}
-                className="bg-neutral-950 px-6 py-3 text-xs font-semibold tracking-[0.18em] text-white uppercase transition-colors hover:bg-neutral-800 disabled:opacity-50"
-              >
-                {subscribing ? 'Saving...' : 'Subscribe'}
-              </button>
+            <form onSubmit={handleSubmit}>
+              <label htmlFor="newsletter-email" className="mb-2 block font-semibold">
+                Email address
+              </label>
+              <div className="flex flex-col gap-2 sm:flex-row">
+                <input
+                  id="newsletter-email"
+                  type="email"
+                  autoComplete="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="field border-transparent"
+                />
+                <button type="submit" disabled={saving} className="btn btn-dark shrink-0">
+                  {saving ? 'Saving…' : 'Sign up'}
+                </button>
+              </div>
             </form>
           )}
-          {subscribeError && (
-            <p role="alert" className="mt-3 text-xs text-red-700">
-              {subscribeError}
-            </p>
-          )}
+          {error && <Notice className="mt-3">{error}</Notice>}
         </div>
+      </div>
+    </section>
+  );
+}
+
+export default function HomePage() {
+  const { products, loading, error, retry } = useProducts({ sort: 'newest' });
+  const types = summarizeTypes(products);
+  const budget = products
+    .filter((p) => p.price < BUDGET_LIMIT)
+    .sort((a, b) => a.price - b.price)
+    .slice(0, 3);
+
+  return (
+    <>
+      <Hero types={types} />
+
+      <section className="shell py-14 lg:py-20">
+        <SectionHeader title="Just in" to="/new-arrivals" linkText="See everything new" />
+        <ProductGrid
+          products={products.slice(0, NEW_COUNT)}
+          loading={loading}
+          error={error}
+          onRetry={retry}
+          empty={
+            <EmptyState
+              title="New pairs are on the way"
+              text="There is nothing in the shop right now. Leave your email below to hear when shoes arrive."
+            />
+          }
+        />
       </section>
 
-      {quickViewProduct && (
-        <QuickViewModal
-          product={quickViewProduct}
-          onClose={() => setQuickViewProduct(null)}
-        />
-      )}
-    </div>
+      <ShopByType types={types} />
+
+      {budget.length > 0 && <Budget products={budget} />}
+
+      <ConditionGuide />
+      <HowItWorks />
+      <Newsletter />
+    </>
   );
 }

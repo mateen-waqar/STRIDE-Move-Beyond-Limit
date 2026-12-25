@@ -2,8 +2,12 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import { cancelMyOrderApi, fetchMyOrderByIdApi } from '../services/orderService.js';
-import { formatPKR } from '../utils/formatters.js';
+import { formatDate, formatPKR, formatShipping, handleImageFallback } from '../utils/formatters.js';
+import { productImage } from '../utils/images.js';
 import OrderStatusTimeline from '../components/OrderStatusTimeline.jsx';
+import EmptyState from '../components/ui/EmptyState.jsx';
+import Notice from '../components/ui/Notice.jsx';
+import StatusBadge from '../components/ui/StatusBadge.jsx';
 
 export default function OrderDetailPage() {
   const { id } = useParams();
@@ -15,19 +19,19 @@ export default function OrderDetailPage() {
   useEffect(() => {
     fetchMyOrderByIdApi(id)
       .then(setOrder)
-      .catch((err) => setError(err.response?.data?.message || 'Unable to load order details.'))
+      .catch((err) => setError(err.response?.data?.message || 'We could not load this order.'))
       .finally(() => setLoading(false));
   }, [id]);
 
   const handleCancelOrder = async () => {
-    if (!window.confirm('Cancel this order? Reserved footwear stock will be released.')) return;
+    if (!window.confirm('Cancel this order? The shoes go back on sale.')) return;
     setCancelling(true);
     setError('');
     try {
       const res = await cancelMyOrderApi(id, 'Cancelled by customer');
       setOrder(res.order);
     } catch (err) {
-      setError(err.response?.data?.message || 'Unable to cancel order.');
+      setError(err.response?.data?.message || 'We could not cancel this order. Please try again.');
     } finally {
       setCancelling(false);
     }
@@ -35,165 +39,129 @@ export default function OrderDetailPage() {
 
   if (loading) {
     return (
-      <div className="py-24 text-center text-xs tracking-[0.2em] text-neutral-500 uppercase">
-        Loading order...
-      </div>
+      <p role="status" className="shell py-20">
+        Loading your order…
+      </p>
     );
   }
 
   if (!order) {
     return (
-      <div className="mx-auto max-w-lg px-4 py-24 text-center">
-        <p className="text-sm font-semibold text-red-700">{error || 'Order not found.'}</p>
-        <Link
+      <div className="shell py-12">
+        <EmptyState
+          title="We can't show this order"
+          text={error || 'Order not found.'}
           to="/orders"
-          className="mt-6 inline-block bg-neutral-950 px-6 py-3 text-xs font-semibold text-white uppercase"
-        >
-          Back to Orders
-        </Link>
+          action="See your orders"
+        />
       </div>
     );
   }
 
-  const addr = order.shippingAddress || {};
+  const address = order.shippingAddress || {};
   const canCancel = ['pending', 'confirmed'].includes(order.orderStatus);
 
   return (
-    <div className="bg-white py-12 sm:py-16">
-      <div className="mx-auto max-w-5xl space-y-8 px-4 sm:px-6 lg:px-8">
-        <div>
-          <Link
-            to="/orders"
-            className="inline-flex items-center gap-1.5 text-xs text-neutral-500 hover:text-neutral-950"
-          >
-            <ArrowLeft className="h-3.5 w-3.5" />
-            Back to My Orders
-          </Link>
+    <div className="shell py-8 pb-14 lg:py-12 lg:pb-20">
+      <Link to="/orders" className="link inline-flex min-h-11 items-center gap-2">
+        <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+        Your orders
+      </Link>
 
-          <div className="mt-4 flex flex-wrap items-end justify-between gap-4 border-b border-neutral-200 pb-6">
-            <div>
-              <p className="text-[11px] font-semibold tracking-[0.2em] text-neutral-500 uppercase">
-                Order Detail
-              </p>
-              <h1 className="mt-1 font-mono text-2xl font-semibold text-neutral-950 sm:text-3xl">
-                {order.orderNumber}
-              </h1>
-              <p className="mt-1 text-xs text-neutral-500">
-                Placed on{' '}
-                {new Date(order.createdAt).toLocaleString('en-PK', {
-                  year: 'numeric',
-                  month: 'short',
-                  day: 'numeric',
-                  hour: '2-digit',
-                  minute: '2-digit',
-                })}
-              </p>
-            </div>
-
-            <div className="flex items-center gap-3">
-              {canCancel && (
-                <button
-                  type="button"
-                  disabled={cancelling}
-                  onClick={handleCancelOrder}
-                  className="border border-red-300 px-4 py-2 text-xs font-semibold tracking-[0.12em] text-red-700 uppercase hover:bg-red-50 disabled:opacity-50"
-                >
-                  {cancelling ? 'Cancelling...' : 'Cancel Order'}
-                </button>
-              )}
-              <span className="bg-neutral-950 px-3.5 py-2 text-[11px] font-semibold tracking-[0.14em] text-white uppercase">
-                {order.orderStatus}
-              </span>
-            </div>
-          </div>
+      <div className="mt-4 flex flex-wrap items-end justify-between gap-x-8 gap-y-4 border-b border-line pb-6">
+        <div className="min-w-0">
+          <h1 className="display text-4xl break-words sm:text-6xl">{order.orderNumber}</h1>
+          <p className="mt-3 flex flex-wrap items-center gap-3 text-body">
+            <StatusBadge status={order.orderStatus} />
+            Placed {formatDate(order.createdAt, { time: true })}
+          </p>
         </div>
-
-        {error && (
-          <div className="border border-red-200 bg-red-50 px-4 py-3 text-xs text-red-700">
-            {error}
-          </div>
+        {canCancel && (
+          <button
+            type="button"
+            disabled={cancelling}
+            onClick={handleCancelOrder}
+            className="btn btn-danger"
+          >
+            {cancelling ? 'Cancelling…' : 'Cancel this order'}
+          </button>
         )}
+      </div>
 
+      {error && <Notice className="mt-6">{error}</Notice>}
+
+      <div className="mt-8">
         <OrderStatusTimeline
           currentStatus={order.orderStatus}
           statusHistory={order.statusHistory}
           cancellation={order.cancellation}
         />
+      </div>
 
-        <div className="grid gap-10 lg:grid-cols-12">
-          <div className="divide-y divide-neutral-200 lg:col-span-8">
-            {order.items.map((item, idx) => (
-              <div key={`${item.product}-${idx}`} className="flex gap-4 py-5 first:pt-0">
-                <img
-                  src={item.image}
-                  alt={item.name}
-                  className="h-24 w-20 bg-neutral-100 object-cover"
-                />
-                <div className="flex flex-1 justify-between gap-4">
-                  <div>
-                    <p className="text-sm font-medium text-neutral-950">{item.name}</p>
-                    <p className="mt-1 text-xs text-neutral-500">
-                      {item.color} &bull; {item.size} &bull; Qty {item.quantity}
-                    </p>
-                    <p className="mt-1 text-xs text-neutral-500">
-                      Unit: {formatPKR(item.price)}
-                    </p>
-                  </div>
-                  <p className="text-sm font-semibold text-neutral-950">
-                    {formatPKR(item.lineTotal)}
+      <div className="mt-10 grid items-start gap-x-16 gap-y-10 lg:grid-cols-[minmax(0,1.35fr)_minmax(20rem,1fr)]">
+        <ul>
+          {order.items.map((item, index) => (
+            <li
+              key={`${item.product}-${index}`}
+              className="flex gap-4 border-b border-line py-5 first:pt-0 sm:gap-6"
+            >
+              <img
+                {...productImage(item.image, '8rem')}
+                alt=""
+                onError={handleImageFallback}
+                className="h-24 w-24 shrink-0 rounded-chip bg-photo object-cover sm:h-32 sm:w-32"
+              />
+              <div className="flex min-w-0 flex-1 flex-col justify-between gap-x-4 gap-y-2 sm:flex-row">
+                <div className="min-w-0">
+                  <p className="text-lg font-semibold break-words">{item.name}</p>
+                  <p className="text-body">
+                    {item.size}, {item.color}
                   </p>
+                  {item.quantity > 1 && (
+                    <p className="text-body">
+                      {item.quantity} pairs at {formatPKR(item.price)}
+                    </p>
+                  )}
                 </div>
+                <p className="figure text-[1.75rem] sm:text-3xl">{formatPKR(item.lineTotal)}</p>
               </div>
-            ))}
-          </div>
+            </li>
+          ))}
+        </ul>
 
-          <div className="space-y-6 lg:col-span-4">
-            <div className="border border-neutral-200 bg-neutral-50 p-6">
-              <h2 className="text-xs font-semibold tracking-[0.16em] text-neutral-950 uppercase">
-                Shipping Information
-              </h2>
-              <div className="mt-4 space-y-1 text-xs leading-relaxed text-neutral-700">
-                <p className="font-semibold text-neutral-950">{addr.fullName}</p>
-                <p>{addr.phone}</p>
-                <p>{addr.email}</p>
-                <p>{addr.address}</p>
-                <p>
-                  {addr.city}, {addr.province} {addr.postalCode}
-                </p>
+        <section className="rounded-chip bg-bone">
+          <h2 className="border-b border-line px-6 py-4 text-xl font-bold">Order total</h2>
+          <div className="p-6">
+            <dl className="space-y-2.5">
+              <div className="flex justify-between">
+                <dt>Shoes</dt>
+                <dd>{formatPKR(order.subtotal)}</dd>
               </div>
-            </div>
-
-            <div className="border border-neutral-200 bg-neutral-50 p-6">
-              <h2 className="text-xs font-semibold tracking-[0.16em] text-neutral-950 uppercase">
-                Payment &amp; Totals
-              </h2>
-              <dl className="mt-4 space-y-2.5 text-xs">
-                <div className="flex justify-between text-neutral-600">
-                  <dt>Payment Method</dt>
-                  <dd className="font-medium text-neutral-950">{order.paymentMethod}</dd>
-                </div>
-                <div className="flex justify-between text-neutral-600">
-                  <dt>Payment Status</dt>
-                  <dd className="font-medium text-neutral-950 uppercase">{order.paymentStatus}</dd>
-                </div>
-                <div className="flex justify-between text-neutral-600">
-                  <dt>Subtotal</dt>
-                  <dd className="font-medium text-neutral-950">{formatPKR(order.subtotal)}</dd>
-                </div>
-                <div className="flex justify-between text-neutral-600">
-                  <dt>Shipping</dt>
-                  <dd className="font-medium text-neutral-950">
-                    {order.shippingFee === 0 ? 'Complimentary' : formatPKR(order.shippingFee)}
-                  </dd>
-                </div>
-                <div className="flex justify-between border-t border-neutral-200 pt-2.5 text-sm font-semibold text-neutral-950">
-                  <dt>Total</dt>
-                  <dd>{formatPKR(order.total)}</dd>
-                </div>
-              </dl>
-            </div>
+              <div className="flex justify-between">
+                <dt>Delivery</dt>
+                <dd>{formatShipping(order.shippingFee)}</dd>
+              </div>
+              <div className="flex justify-between">
+                <dt>Payment</dt>
+                <dd>Cash on delivery</dd>
+              </div>
+            </dl>
+            <p className="mt-5 flex items-end justify-between border-t border-line pt-5">
+              <span className="text-lg font-semibold">Total</span>
+              <span className="figure text-[2.75rem]">{formatPKR(order.total)}</span>
+            </p>
+            <h3 className="mt-6 border-t border-line pt-5 font-semibold">Delivering to</h3>
+            <address className="mt-1.5 break-words text-body not-italic">
+              {address.fullName}
+              <br />
+              {address.address}
+              <br />
+              {address.city}, {address.province} {address.postalCode}
+              <br />
+              {address.phone}
+            </address>
           </div>
-        </div>
+        </section>
       </div>
     </div>
   );

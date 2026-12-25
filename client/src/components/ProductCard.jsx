@@ -1,82 +1,77 @@
-import { Eye, Heart } from 'lucide-react';
+import { Heart } from 'lucide-react';
 import { Link } from 'react-router-dom';
-import { formatPKR, handleImageFallback } from '../utils/formatters.js';
+import { describeSizes, formatPKR, handleImageFallback } from '../utils/formatters.js';
+import { productImage } from '../utils/images.js';
+import { tiltHandlers } from '../utils/tilt.js';
 import { useStorefront } from '../hooks/useStorefront.js';
+import ConditionScore from './ConditionScore.jsx';
 
 export default function ProductCard({ product, onQuickView }) {
   const { isWishlisted, toggleWishlist } = useStorefront();
   const productId = product._id || product.id;
-  const categoryLabel = product.category?.name || product.category || 'Footwear';
   const wishlisted = isWishlisted(productId);
+  const reduced = product.compareAtPrice > product.price;
 
   return (
-    <article className="group flex flex-col bg-white">
-      <div className="relative aspect-[4/5] overflow-hidden bg-neutral-100">
-        <Link to={`/product/${productId}`} className="block h-full w-full">
+    <article className="tilt group relative flex min-w-0 flex-col" {...tiltHandlers}>
+      <div className="tilt-plane relative rounded-chip">
+        <div className="aspect-square overflow-hidden rounded-chip bg-photo">
           <img
-            src={product.images?.[0]}
-            alt={product.name}
+            {...productImage(product.images?.[0], '(min-width: 1024px) 25vw, 50vw')}
+            alt=""
             loading="lazy"
             onError={handleImageFallback}
-            className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105"
+            className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-[1.07]"
           />
-        </Link>
+        </div>
+        <ConditionScore
+          value={product.condition}
+          className="tilt-raised absolute bottom-3 left-3"
+        />
+      </div>
 
-        {product.featured && (
-          <span className="absolute top-3 left-3 bg-neutral-950 px-2.5 py-1 text-[10px] font-semibold tracking-[0.18em] text-white uppercase">
-            Featured
-          </span>
-        )}
-
+      {/* Same square as the photo, above the card-wide link so the buttons can be pressed */}
+      <div className="pointer-events-none absolute inset-x-0 top-0 z-10 aspect-square">
         <button
           type="button"
           onClick={() => toggleWishlist(product)}
-          aria-label={wishlisted ? 'Remove from wishlist' : 'Add to wishlist'}
-          className="absolute top-3 right-3 flex h-9 w-9 items-center justify-center bg-white/90 text-neutral-900 transition-colors hover:bg-neutral-950 hover:text-white"
+          aria-pressed={wishlisted}
+          aria-label={`Save ${product.name} to wishlist`}
+          className="icon-btn pointer-events-auto absolute top-2 right-2 bg-white text-ink"
         >
-          <Heart className={`h-4 w-4 ${wishlisted ? 'fill-current' : ''}`} />
+          <Heart className={`h-5 w-5 ${wishlisted ? 'fill-current' : ''}`} />
         </button>
-
         {onQuickView && (
           <button
             type="button"
             onClick={() => onQuickView(product)}
-            className="absolute right-3 bottom-3 left-3 flex items-center justify-center gap-2 bg-white/95 py-2.5 text-[11px] font-semibold tracking-[0.16em] text-neutral-950 uppercase opacity-0 transition-all duration-200 group-hover:opacity-100 hover:bg-neutral-950 hover:text-white"
+            aria-label={`Quick view: ${product.name}`}
+            className="btn pointer-events-auto absolute right-3 bottom-3 hidden min-h-10 px-3 py-1.5 text-[15px] opacity-0 group-hover:opacity-100 focus-visible:opacity-100 lg:flex [@media(hover:none)]:hidden"
           >
-            <Eye className="h-3.5 w-3.5" />
-            Quick View
+            Quick view
           </button>
         )}
       </div>
 
-      <div className="flex flex-1 flex-col justify-between pt-4">
-        <div>
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-[11px] tracking-[0.14em] text-neutral-500 uppercase">
-              {categoryLabel}
-            </span>
-            <div className="flex items-center gap-1">
-              {(product.colors || []).slice(0, 3).map((color) => (
-                <span
-                  key={color.name}
-                  title={color.name}
-                  className="h-2.5 w-2.5 rounded-full border border-neutral-300"
-                  style={{ backgroundColor: color.hex || '#171717' }}
-                />
-              ))}
-            </div>
-          </div>
-
-          <Link
-            to={`/product/${productId}`}
-            className="mt-1 block text-sm font-medium text-neutral-950 transition-colors hover:text-neutral-600"
-          >
-            {product.name}
-          </Link>
-        </div>
-
-        <p className="mt-2 text-sm font-semibold text-neutral-900">{formatPKR(product.price)}</p>
-      </div>
+      <h3 className="mt-4 leading-snug font-semibold break-words">
+        {/* Stretched over the card, so the photo and text are one large tap target */}
+        <Link
+          to={`/product/${productId}`}
+          className="after:absolute after:inset-0 hover:underline hover:decoration-2 hover:underline-offset-4"
+        >
+          {product.name}
+        </Link>
+      </h3>
+      <p className="figure mt-1.5 text-[1.75rem] sm:text-[2rem]">
+        {formatPKR(product.price)}
+        {reduced && (
+          <s className="ml-2 text-lg font-semibold text-body">
+            <span className="sr-only">Was </span>
+            {formatPKR(product.compareAtPrice)}
+          </s>
+        )}
+      </p>
+      <p className="mt-1.5 text-[15px] text-body">{describeSizes(product.sizes)}</p>
     </article>
   );
 }

@@ -4,115 +4,102 @@ import Logo from './Logo.jsx';
 
 const CURRENT_YEAR = new Date().getFullYear();
 
+const COLUMNS = [
+  {
+    title: 'Shop',
+    links: [
+      { label: 'All shoes', to: '/shop' },
+      { label: 'New in', to: '/new-arrivals' },
+      { label: 'Sneakers', to: '/shop?category=Sneakers' },
+      { label: 'Boots', to: '/shop?category=Boots' },
+      { label: 'Joggers', to: '/shop?category=Joggers' },
+    ],
+  },
+  {
+    title: 'Your orders',
+    links: [
+      { label: 'Bag', to: '/cart' },
+      { label: 'Wishlist', to: '/wishlist' },
+      { label: 'Track an order', to: '/orders' },
+      { label: 'Account', to: '/account' },
+    ],
+  },
+];
+
+const linkClass = 'inline-block py-1.5 text-neutral-300 hover:text-white hover:underline';
+
 export default function Footer() {
-  const { storeSettings } = useStorefront();
-  const { supportEmail, supportPhone } = storeSettings;
+  const { supportEmail, supportPhone } = useStorefront().storeSettings;
 
   return (
-    <footer className="border-t border-neutral-200 bg-neutral-950 text-neutral-300">
-      <div className="mx-auto max-w-7xl px-4 py-16 sm:px-6 lg:px-8">
-        <div className="grid gap-10 md:grid-cols-4">
-          <div className="space-y-4 md:col-span-1">
-            <Logo className="h-16" />
-            <p className="text-xs leading-relaxed text-neutral-400">
-              Move Beyond Limits. Exclusively engineered men&rsquo;s footwear across Sneakers,
-              Boots, and Joggers.
-            </p>
-            {(supportEmail || supportPhone) && (
-              <ul className="space-y-2.5 text-xs text-neutral-400">
-                {supportEmail && (
-                  <li>
-                    <a
-                      href={`mailto:${supportEmail}`}
-                      className="break-all transition-colors hover:text-white"
-                    >
-                      {supportEmail}
-                    </a>
-                  </li>
-                )}
-                {supportPhone && (
-                  <li>
-                    <a
-                      href={`tel:${supportPhone.replace(/[^+\d]/g, '')}`}
-                      className="transition-colors hover:text-white"
-                    >
-                      {supportPhone}
-                    </a>
-                  </li>
-                )}
-              </ul>
-            )}
-          </div>
-
-          <div>
-            <p className="text-xs font-semibold tracking-[0.18em] text-white uppercase">Shop</p>
-            <ul className="mt-4 space-y-2.5 text-xs text-neutral-400">
-              <li>
-                <Link to="/shop" className="transition-colors hover:text-white">
-                  All Men&rsquo;s Footwear
-                </Link>
-              </li>
-              <li>
-                <Link to="/new-arrivals" className="transition-colors hover:text-white">
-                  New Arrivals
-                </Link>
-              </li>
-            </ul>
-          </div>
-
-          <div>
-            <p className="text-xs font-semibold tracking-[0.18em] text-white uppercase">
-              Categories
-            </p>
-            <ul className="mt-4 space-y-2.5 text-xs text-neutral-400">
-              <li>
-                <Link to="/shop?category=Sneakers" className="transition-colors hover:text-white">
-                  Sneakers
-                </Link>
-              </li>
-              <li>
-                <Link to="/shop?category=Boots" className="transition-colors hover:text-white">
-                  Boots
-                </Link>
-              </li>
-              <li>
-                <Link to="/shop?category=Joggers" className="transition-colors hover:text-white">
-                  Joggers
-                </Link>
-              </li>
-            </ul>
-          </div>
-
-          <div>
-            <p className="text-xs font-semibold tracking-[0.18em] text-white uppercase">Account</p>
-            <ul className="mt-4 space-y-2.5 text-xs text-neutral-400">
-              <li>
-                <Link to="/cart" className="transition-colors hover:text-white">
-                  Shopping Bag
-                </Link>
-              </li>
-              <li>
-                <Link to="/wishlist" className="transition-colors hover:text-white">
-                  Saved Wishlist
-                </Link>
-              </li>
-              <li>
-                <Link to="/orders" className="transition-colors hover:text-white">
-                  Order Tracking
-                </Link>
-              </li>
-              <li>
-                <Link to="/seller" className="transition-colors hover:text-white">
-                  Seller Dashboard
-                </Link>
-              </li>
-            </ul>
-          </div>
+    <footer className="bg-ink text-white">
+      <div className="shell grid gap-x-8 gap-y-12 py-14 sm:grid-cols-2 lg:grid-cols-[1.6fr_1fr_1fr_1.2fr] lg:py-20">
+        <div>
+          <Logo className="h-24 sm:h-28" />
+          <p className="mt-6 max-w-[34ch] text-neutral-300">
+            Thrift sneakers, boots and joggers for men, graded and priced one pair at a time.
+          </p>
         </div>
 
-        <div className="mt-14 flex flex-col items-center justify-between gap-4 border-t border-neutral-800 pt-8 text-xs text-neutral-500 sm:flex-row">
-          <span>&copy; {CURRENT_YEAR} STRIDE Men&rsquo;s Footwear. All rights reserved.</span>
-          <span className="tracking-[0.18em] uppercase">Move Beyond Limits</span>
+        {COLUMNS.map((column) => (
+          <div key={column.title}>
+            <h2 className="font-semibold">{column.title}</h2>
+            <ul className="mt-3">
+              {column.links.map((link) => (
+                <li key={link.to}>
+                  <Link to={link.to} className={linkClass}>
+                    {link.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+
+        {(supportEmail || supportPhone) && (
+          <div>
+            <h2 className="font-semibold">Need help?</h2>
+            <ul className="mt-3">
+              {supportPhone && (
+                <li>
+                  <a href={`tel:${supportPhone.replace(/[^+\d]/g, '')}`} className={linkClass}>
+                    {supportPhone}
+                  </a>
+                </li>
+              )}
+              {supportEmail && (
+                <li>
+                  <a href={`mailto:${supportEmail}`} className={`${linkClass} break-all`}>
+                    {supportEmail}
+                  </a>
+                </li>
+              )}
+            </ul>
+          </div>
+        )}
+      </div>
+
+      <div className="border-t border-neutral-700">
+        <div className="shell flex flex-wrap justify-between gap-x-8 gap-y-2 py-5 text-sm text-neutral-300">
+          <span>
+            &copy; {CURRENT_YEAR} STRIDE. Move beyond limits. 3D shoes:{' '}
+            <a
+              href="https://research.google/blog/scanned-objects-by-google-research-a-dataset-of-3d-scanned-common-household-items/"
+              className="underline hover:text-white"
+            >
+              Google Scanned Objects
+            </a>
+            ,{' '}
+            <a
+              href="https://creativecommons.org/licenses/by-sa/4.0/"
+              className="underline hover:text-white"
+            >
+              CC BY-SA 4.0
+            </a>
+          </span>
+          <Link to="/seller" className="hover:text-white hover:underline">
+            Seller dashboard
+          </Link>
         </div>
       </div>
     </footer>
