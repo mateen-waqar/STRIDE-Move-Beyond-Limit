@@ -137,6 +137,10 @@ CLIENT_URL=http://localhost:5173
 SELLER_NAME=STRIDE Seller Admin
 SELLER_EMAIL=seller@stride.pk
 SELLER_PASSWORD=replace_with_strong_password
+
+# Order status emails. Leave the key empty to keep them off.
+BREVO_API_KEY=
+EMAIL_FROM=info@sanestix.com
 ```
 
 ### Frontend (`client/.env`)
@@ -240,4 +244,10 @@ With `server/.env` configured and both servers running:
 - Product links opened by WhatsApp, Facebook and similar apps go to `/api/share/product/:id`, which gives them the photo, name and price for the link preview.
 - The live shop is `https://stridepk.vercel.app` and its API runs on Render at `https://stride-api-ys8m.onrender.com/api`. Change settings on that existing Render service; don't create a second one.
 - `client/vercel.json` forwards `/api` on the shop's address to that Render API, so sign-in cookies belong to the shop's own address and Safari keeps them. For this to take effect, set `VITE_API_BASE_URL=/api` in Vercel and redeploy. If the Render address changes, update `client/vercel.json` too.
+- Order status emails go to the email given at checkout when an order is placed and at every status change. To turn them on:
+  1. Create a free account at [brevo.com](https://www.brevo.com) (300 emails a day).
+  2. In Brevo, add and authenticate `sanestix.com` by adding the DNS records it shows. Without this, Brevo replaces the sender address with one of its own.
+  3. Create an API key in Brevo, then set it as `BREVO_API_KEY` on Render. Emails come from `info@sanestix.com`; set `EMAIL_FROM` to use another address on an authenticated domain.
+  4. In Brevo, open Settings > Security > Authorized IPs and keep blocking off for API keys. Render's outgoing addresses are shared and can change, and Brevo can switch blocking on by itself after 30 days.
+  The server log has an `[Email]` line that says whether emails are on, and one for each email that could not be sent. The link in the email uses `CLIENT_URL`.
 - Build the frontend with `npm run build` in `client/` (`dist/`).

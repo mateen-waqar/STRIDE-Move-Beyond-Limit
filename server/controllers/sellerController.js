@@ -3,6 +3,7 @@ import Order from '../models/Order.js';
 import Product from '../models/Product.js';
 import User from '../models/User.js';
 import { cleanText, ensureDatabaseConnected, isValidObjectId } from '../utils/dbCheck.js';
+import { emailOrderStatus } from '../utils/orderEmail.js';
 import { escapeRegex } from '../utils/regex.js';
 import { startOfStoreDay } from '../utils/analyticsRange.js';
 import { getStoreSettings } from '../utils/storeSettings.js';
@@ -250,6 +251,7 @@ export async function updateSellerOrderStatus(req, res, next) {
         });
       }
 
+      emailOrderStatus(cancelled, { note: reason });
       const populated = await Order.findById(cancelled._id).populate(
         'user',
         'name email phone createdAt'
@@ -293,6 +295,7 @@ export async function updateSellerOrderStatus(req, res, next) {
       });
     }
 
+    emailOrderStatus(populated, { note: reason });
     res.status(200).json({
       success: true,
       message: `Order status updated to ${nextStatus}.`,

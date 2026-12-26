@@ -4,6 +4,7 @@ import app from './app.js';
 import { connectDB } from './config/db.js';
 import { applyThriftCatalog } from './utils/applyThriftCatalog.js';
 import { getJwtSecret } from './utils/jwt.js';
+import { describeEmailSetup } from './utils/sendEmail.js';
 import { SELLER_SYNC_MESSAGES, syncSeller } from './utils/syncSeller.js';
 
 const PORT = Number(process.env.PORT) || 5000;
@@ -27,6 +28,8 @@ async function startServer() {
         console.error(`[Seller] Account setup failed: ${error.name}`);
       }
     }
+
+    console.log(`[Email] ${describeEmailSetup()}`);
 
     const server = app.listen(PORT, () => {
       console.log(`[Server] STRIDE API running on http://localhost:${PORT}`);
