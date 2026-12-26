@@ -137,6 +137,9 @@ CLIENT_URL=http://localhost:5173
 SELLER_NAME=STRIDE Seller Admin
 SELLER_EMAIL=seller@stride.pk
 SELLER_PASSWORD=replace_with_strong_password
+
+# Order status emails. Leave empty to keep them off.
+EMAIL_SECRET=
 ```
 
 ### Frontend (`client/.env`)
@@ -240,4 +243,10 @@ With `server/.env` configured and both servers running:
 - Product links opened by WhatsApp, Facebook and similar apps go to `/api/share/product/:id`, which gives them the photo, name and price for the link preview.
 - The live shop is `https://stridepk.vercel.app` and its API runs on Render at `https://stride-api-ys8m.onrender.com/api`. Change settings on that existing Render service; don't create a second one.
 - `client/vercel.json` forwards `/api` on the shop's address to that Render API, so sign-in cookies belong to the shop's own address and Safari keeps them. For this to take effect, set `VITE_API_BASE_URL=/api` in Vercel and redeploy. If the Render address changes, update `client/vercel.json` too.
+- Order status emails go to the email given at checkout when an order is placed and at every status change. They are sent from the `info@sanestix.com` mailbox over SMTP. Render's free plan blocks SMTP, so the API passes each email to a small Vercel function, `client/api/send-email.js`. To turn them on:
+  1. On Vercel, add `SMTP_PASSWORD` (the mailbox's password) and `EMAIL_SECRET` (a long random text you make up) for Production, then redeploy.
+  2. On Render, add `EMAIL_SECRET` with exactly the same text.
+  3. The defaults are `info@sanestix.com` at `smtp.hostinger.com`, port 465. For another mailbox or provider, set `SMTP_USER`, `SMTP_HOST` and `SMTP_PORT` on Vercel.
+
+  Render's log has an `[Email]` line that says whether emails are on, and one for each email that could not be sent. The API finds the function and builds the link in the email from `CLIENT_URL`, so that must be the live shop's address.
 - Build the frontend with `npm run build` in `client/` (`dist/`).

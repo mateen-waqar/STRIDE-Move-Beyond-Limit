@@ -5,7 +5,8 @@ import Order from '../models/Order.js';
 import Product from '../models/Product.js';
 import { CATEGORY_FIELDS, isOnSale } from '../utils/availability.js';
 import { cleanText, ensureDatabaseConnected, isValidObjectId } from '../utils/dbCheck.js';
-import { calculateShippingFee } from '../utils/pricing.js';
+import { emailOrderStatus } from '../utils/orderEmail.js';
+import { calculateShippingFee, formatPrice } from '../utils/pricing.js';
 import { readShippingAddress } from '../utils/shippingAddress.js';
 import { getStoreSettings } from '../utils/storeSettings.js';
 import {
@@ -23,8 +24,6 @@ function generateOrderNumber() {
   const randPart = crypto.randomBytes(3).toString('hex').toUpperCase();
   return `STR-${datePart}-${randPart}`;
 }
-
-const formatPrice = (amount) => `PKR ${amount.toLocaleString('en-US')}`;
 
 /** Stops an order whose total is not the one the customer was looking at. */
 function assertExpectedTotal(expectedTotal, total) {
@@ -283,6 +282,7 @@ export async function createOrder(req, res, next) {
       await session.endSession();
     }
 
+    emailOrderStatus(createdOrder);
     return sendPlacedOrder(res, 201, createdOrder);
   } catch (error) {
     // The same checkout sent twice at once: the other request has just placed this order
@@ -398,6 +398,7 @@ export async function cancelMyOrder(req, res, next) {
       });
     }
 
+    emailOrderStatus(cancelled);
     res.status(200).json({
       success: true,
       message: 'Order cancelled.',
