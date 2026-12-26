@@ -16,7 +16,7 @@ describe('order status emails', () => {
   let store;
   let seller;
   let sent;
-  let brevoReply;
+  let functionReply;
 
   before(async () => {
     store = await startTestStore({ replicaSet: true });
@@ -26,19 +26,19 @@ describe('order status emails', () => {
   after(() => store?.stop());
 
   beforeEach(() => {
-    process.env.BREVO_API_KEY = 'test-key';
+    process.env.EMAIL_SECRET = 'test-secret';
     sent = [];
-    brevoReply = () => Response.json({ messageId: '<1@test>' }, { status: 201 });
-    // Nothing leaves the computer: calls to Brevo are caught here
+    functionReply = () => Response.json({ success: true });
+    // Nothing leaves the computer: calls to the email function are caught here
     globalThis.fetch = async (url, options) => {
-      if (!String(url).startsWith('https://api.brevo.com/')) return realFetch(url, options);
+      if (!String(url).endsWith('/api/send-email')) return realFetch(url, options);
       sent.push({ headers: options.headers, ...JSON.parse(options.body) });
-      return brevoReply();
+      return functionReply();
     };
   });
   afterEach(() => {
     globalThis.fetch = realFetch;
-    delete process.env.BREVO_API_KEY;
+    delete process.env.EMAIL_SECRET;
   });
 
   async function waitForEmails(count) {
@@ -68,12 +68,11 @@ describe('order status emails', () => {
     const order = await placeOrder(await signUpCustomer(store.baseUrl));
     const email = await waitForEmails(1);
 
-    assert.equal(email.headers['api-key'], 'test-key');
-    assert.deepEqual(email.to, [{ email: SHIPPING_ADDRESS.email }]);
-    assert.deepEqual(email.sender, { name: 'STRIDE', email: 'info@sanestix.com' });
-    assert.deepEqual(email.replyTo, { email: 'help@example.com' });
+    assert.equal(email.headers['X-Email-Secret'], 'test-secret');
+    assert.equal(email.to, SHIPPING_ADDRESS.email);
+    assert.equal(email.replyTo, 'help@example.com');
     assert.equal(email.subject, `We have your order (${order.orderNumber})`);
-    for (const body of [email.htmlContent, email.textContent]) {
+    for (const body of [email.html, email.text]) {
       assert.match(body, /PKR 10,500/);
       assert.ok(body.includes(`/orders/${order._id}`));
       assert.ok(body.includes(order.items[0].name));
@@ -95,7 +94,7 @@ describe('order status emails', () => {
       await setStatus(order, status, status === 'shipped' ? 'Tracking no. 123' : undefined);
       const email = await waitForEmails(++count);
       assert.match(email.subject, subject);
-      assert.equal(/Tracking no\. 123/.test(email.textContent), status === 'shipped');
+      assert.equal(/Tracking no\. 123/.test(email.text), status === 'shipped');
     }
   });
 
@@ -112,8 +111,8 @@ describe('order status emails', () => {
     await waitForEmails(3);
     await setStatus(cancelledBySeller, 'cancelled', 'Damaged <pair>');
     const email = await waitForEmails(4);
-    assert.match(email.textContent, /Damaged <pair>/);
-    assert.match(email.htmlContent, /Damaged &lt;pair&gt;/);
+    assert.match(email.text, /Damaged <pair>/);
+    assert.match(email.html, /Damaged &lt;pair&gt;/);
 
     const returned = await placeOrder(customer);
     await waitForEmails(5);
@@ -143,28 +142,25 @@ describe('order status emails', () => {
 
   it('keeps the order when the email fails, and logs it without the address', async (t) => {
     const log = t.mock.method(console, 'error', () => {});
-    brevoReply = () =>
-      Response.json(
-        { code: 'invalid_parameter', message: `Bad address ${SHIPPING_ADDRESS.email}` },
-        { status: 400 }
-      );
+    functionReply = () =>
+      Response.json({ success: false, code: 'EAUTH 535' }, { status: 502 });
     const order = await placeOrder(await signUpCustomer(store.baseUrl));
     await waitForEmails(1);
 
     const line = log.mock.calls.map((call) => call.arguments.join(' ')).join('\n');
-    assert.match(line, /was not sent: Brevo answered 400 \(invalid_parameter\)/);
+    assert.match(line, /was not sent: the email function answered 502 \(EAUTH 535\)/);
     assert.ok(line.includes(order.orderNumber));
     assert.ok(!line.includes(SHIPPING_ADDRESS.email));
 
-    brevoReply = () => {
+    functionReply = () => {
       throw new TypeError('fetch failed');
     };
     await setStatus(order, 'confirmed');
     await waitForEmails(2);
   });
 
-  it('sends nothing without an API key', async () => {
-    delete process.env.BREVO_API_KEY;
+  it('sends nothing without EMAIL_SECRET', async () => {
+    delete process.env.EMAIL_SECRET;
     await placeOrder(await signUpCustomer(store.baseUrl));
     await waitForEmails(0);
   });
